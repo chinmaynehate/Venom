@@ -3,6 +3,9 @@
 Seams replaced (nothing under src/ is edited):
   * board / busio / adafruit_servokit  -> FakeServoKit; `kit.servo[ch].angle = deg` drives a MuJoCo actuator
   * RPi.GPIO / RTIMU                   -> inert stubs (bump switches read "not pressed")
+  * IMU.read()                         -> the trunk's (yaw, pitch, roll) in degrees from the sim
+  * input()                            -> returns at once (CREEP_DYN pauses for Enter after each
+                                          step, a bench-debugging prompt)
   * time.sleep(dt)                     -> advances the physics by dt seconds (and records video frames)
 
 Servo -> joint mapping inverts pwmServo.writeAngle (raw = ik*dir + fixed):
@@ -38,8 +41,9 @@ class FakeServoKit:
 
 
 class SimWorld:
-    def __init__(self, record=None, fps=30, size=(960, 540), start_height=0.19, electronics_xy=(0.0, 0.0)):
-        self.m = vm.load(start_height, electronics_xy)
+    def __init__(self, record=None, fps=30, size=(960, 540), start_height=0.19, electronics_xy=(0.0, 0.0),
+                 terrain=None):
+        self.m = vm.load(start_height, electronics_xy, terrain)
         self.d = mujoco.MjData(self.m)
         self.dt = self.m.opt.timestep
         self.map = {}                    # (kit, ch) -> (actuator idx, dir, fixed, offset_deg)
@@ -140,11 +144,14 @@ class SimWorld:
             _REAL_SLEEP(ahead)
 
     def _track_support(self):
-        """Static-stability sample: the feet on the floor and how far the whole-body CoM (ground
-        projection) is inside their support polygon (negative = outside).  Fewer than 3 feet
+        """Static-stability sample: the feet in contact with the ground and how far the whole-body
+        CoM (projected along gravity) is inside their support polygon (negative = outside).  Fewer than 3 feet
         down is recorded as margin None: the robot is balancing on an edge, i.e. tipping."""
-        feet = [self.d.geom_xpos[g][:2].copy() for g in self._foot_geoms
-                if self.d.geom_xpos[g][2] < vm.FOOT_R + 0.002]
+        # a foot is down when it is within 2 mm of the ground (floor or ramp): its contact is
+        # reported from 2 mm out (venom_model: foot margin = gap), with no force until it touches
+        near = {self.d.contact[i].geom1 for i in range(self.d.ncon)} | \
+               {self.d.contact[i].geom2 for i in range(self.d.ncon)}
+        feet = [self.d.geom_xpos[g][:2].copy() for g in self._foot_geoms if g in near]
         if len(feet) < 3:
             self.support_margins.append((len(feet), None)); return
         c = self.d.subtree_com[self._trunk][:2]
@@ -254,6 +261,11 @@ class SimWorld:
         imageio.mimsave(path, self.frames, fps=self.fps, macro_block_size=1)
 
     # ---- state ----
+    def imu_read(self):
+        """What Core/IMU.read() returns on the robot: (yaw, pitch, roll) in degrees."""
+        _, yaw, roll, pitch = self.trunk_pose()
+        return yaw, pitch, roll
+
     def trunk_pose(self):
         w, x, y, z = self.d.qpos[3:7]
         yaw = math.degrees(math.atan2(2*(w*z+x*y), 1-2*(y*y+z*z)))
@@ -282,12 +294,17 @@ def install(world):
     for p in (os.path.join(hw_stub_paths, "Core"), hw_stub_paths):
         p = os.path.abspath(p)
         if p not in sys.path: sys.path.insert(0, p)
+    import IMU                                   # the robot's IMU module (its RTIMU thread is never started)
+    real_read, IMU.read = IMU.read, world.imu_read
+    import builtins
+    real_input, builtins.input = builtins.input, lambda *a, **k: ""
     real_sleep = _time.sleep
     _time.sleep = lambda s: world.advance(s)
     try:
         yield
     finally:
         _time.sleep = real_sleep
+        IMU.read, builtins.input = real_read, real_input
         for n, mod in saved.items():
             if mod is None: sys.modules.pop(n, None)
             else: sys.modules[n] = mod

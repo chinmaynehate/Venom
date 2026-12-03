@@ -6,6 +6,8 @@
 The whole-body CoM's path is drawn at CoM height (videos and viewer; --no-trail turns it off).
 Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on the spot)
        | creep_turn_left | creep_turn_right (creep forward while turning; --diff sets how sharp)
+       | creep_dyn (creep with IMU touch-down feedback: Creep_w_bump)
+  .venv/bin/python sim/run_gait.py --gait creep_dyn --slope 10 --seconds 120   # ramp ahead
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -15,21 +17,27 @@ import hw_sim
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gait", default="creep", choices=["creep", "trot", "trot_back", "spot_rotate_left", "spot_rotate_right",
-                                         "creep_turn_left", "creep_turn_right"])
+                                         "creep_turn_left", "creep_turn_right", "creep_dyn"])
     ap.add_argument("--seconds", type=float, default=15.0)
     ap.add_argument("--video")
     ap.add_argument("--diff", type=float, help="turn factor 0..1 for creep_turn_* (default: Creep.TURN_FACTOR)")
     ap.add_argument("--plot", help="save a top-down plot of the path (png)")
     ap.add_argument("--overview", action="store_true", help="video / viewer camera high and far back, to see the whole path")
     ap.add_argument("--no-trail", action="store_true", help="do not draw the CoM path")
+    ap.add_argument("--slope", type=float, help="put a ramp of this many degrees ahead of the robot")
+    ap.add_argument("--slope-start", type=float, default=0.35, help="ramp foot, metres ahead of the start")
+    ap.add_argument("--slope-length", type=float, default=1.0, help="ramp length along the incline, metres")
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
     a = ap.parse_args()
 
-    world = hw_sim.SimWorld(record=a.video)
+    terrain = ("ramp", a.slope, a.slope_start, a.slope_length) if a.slope else None
+    world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     world.show_trail = not a.no_trail
     if a.video and a.overview:
         world.cam.distance, world.cam.elevation = 1.5, -55
+    elif a.video and a.slope:                                # side view, so the incline shows
+        world.cam.distance, world.cam.azimuth, world.cam.elevation = 1.2, 90, -12
     if a.view:
         import mujoco.viewer
         world.viewer = mujoco.viewer.launch_passive(world.m, world.d)
@@ -45,7 +53,8 @@ def main():
             from Quadruped import Quadruped
         mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
                 "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
-                "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT}[a.gait]
+                "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
+                "creep_dyn": k.CREEP_DYN}[a.gait]
         venom = Quadruped(k.servoId)
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
@@ -59,15 +68,21 @@ def main():
         world.reset_trail()
         world.support_margins.clear()
         world.t_limit = t0 + a.seconds
+        robot_out = io.StringIO()                                # the gait code's own prints
+        com0 = world.d.subtree_com[world._trunk].copy()
         try:
-            while True:
-                venom.walkOnce(mode, diffFactor=a.diff)          # same gait code as on the robot
+            with contextlib.redirect_stdout(robot_out):
+                while True:
+                    venom.walkOnce(mode, diffFactor=a.diff)      # same gait code as on the robot
         except hw_sim.StopSim:
             pass
     p1, yaw, roll, pitch = world.trunk_pose()
+    clamps = robot_out.getvalue().count("Angle Limit")
+    climb = (world.d.subtree_com[world._trunk][2] - com0[2]) * 100
     dx, dy = (p1 - p0)[:2]
     dist = math.hypot(dx, dy)
-    print(f"gait={a.gait} sim_time={world.d.time - t0:.1f}s unmapped_servo_writes={world.warnings}")
+    print(f"gait={a.gait} sim_time={world.d.time - t0:.1f}s unmapped_servo_writes={world.warnings} "
+          f"servo_clamps={clamps}" + (f" | slope {a.slope:g} deg: CoM climbed {climb:+.1f} cm" if a.slope else ""))
     print(f"moved dx={dx*100:+.1f} cm dy={dy*100:+.1f} cm (|d|={dist*100:.1f} cm, {dist*100/max(world.d.time - t0, 1e-9):.2f} cm/s) "
           f"final height={p1[2]*100:.1f} cm yaw={yaw:.1f}\n"
           f"turned {(yaw - yaw0 + 180) % 360 - 180:+.1f} deg net ({world.yaw_turned:+.0f} deg total, "

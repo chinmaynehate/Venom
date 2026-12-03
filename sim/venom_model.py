@@ -98,6 +98,8 @@ FOOT_R, FOOT_MASS = 0.012, 0.008
 #   * soft contact: ~10 ms time constant, critically damped -> a few mm of squash under load
 FOOT_FRICTION = "1.5 0.03 0.003"
 FOOT_SOLREF, FOOT_SOLIMP = "0.01 1", "0.8 0.95 0.004"
+# Foot contacts are reported from 2 mm away (margin) but only push once touching (gap = margin):
+# physics is unchanged, and hw_sim can count a foot as "down" on any surface (floor or ramp).
 C_BALLOON = ".98 .82 .1 1"           # yellow, as on the robot
 # AX-12A: the horn axis sits ~12 mm from one end of the 50 mm body (so two servos bolted back to
 # back put their horns 76 mm apart: the code's 7.6 cm femur), and the body centre is 13 mm from
@@ -181,7 +183,7 @@ def _leg_xml(n, vis):
           {vis[f"tibia_{n}"]}
           <geom name="foot_{n}" type="sphere" pos="{L_TIBIA} 0 0" size="{FOOT_R}" mass="{FOOT_MASS}"
                 friction="{FOOT_FRICTION}" solref="{FOOT_SOLREF}" solimp="{FOOT_SOLIMP}" priority="1"
-                condim="6" contype="1" conaffinity="1" rgba="{C_BALLOON}"/>
+                condim="6" contype="1" conaffinity="1" margin="0.002" gap="0.002" rgba="{C_BALLOON}"/>
           <site name="tip_{n}" pos="{L_TIBIA} 0 0" size="0.004" group="4"/>
         </body>
       </body>
@@ -196,7 +198,25 @@ def _hip_servo(n):
     return _box((hx - c * SERVO_AXIS_OFF, hy - s * SERVO_AXIS_OFF, HIP_SERVO_TOP - W), (L, D, W), sv.MASS, yaw)
 
 
-def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0)):
+def _terrain_xml(terrain):
+    """Optional terrain: ("ramp", slope_deg, start_x m, length m) -> flat floor, then a ramp up
+    along +x (the walking direction), then a flat top 1 m long."""
+    if not terrain:
+        return ""
+    kind, deg, x0, length = terrain
+    assert kind == "ramp"
+    a = np.radians(deg); u = np.array([np.cos(a), 0, np.sin(a)]); nrm = np.array([-np.sin(a), 0, np.cos(a)])
+    th = 0.05                                             # slab half-thickness
+    c = np.array([x0, 0, 0]) + u * length / 2 - nrm * th
+    top = length * np.sin(a); x1 = x0 + length * np.cos(a)
+    attrs = 'friction="1 .005 .0001" contype="1" conaffinity="1" material="ramp"'
+    return (f'\n    <geom name="ramp" type="box" pos="{c[0]:.5f} 0 {c[2]:.5f}" euler="0 {-deg} 0" '
+            f'size="{length/2} 0.8 {th}" {attrs}/>'
+            f'\n    <geom name="ramp_top" type="box" pos="{x1 + 0.5:.5f} 0 {top - th:.5f}" '
+            f'size="0.5 0.8 {th}" {attrs}/>')
+
+
+def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None):
     vis, vis_assets = _visuals(electronics_xy)
     legs = "".join(_leg_xml(n, vis) for n in LEG_NAMES)
     acts = "".join(
@@ -220,6 +240,8 @@ def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0)):
     <texture type="skybox" builtin="gradient" rgb1=".78 .84 .9" rgb2=".32 .38 .46" width="256" height="256"/>
     <texture name="grid" type="2d" builtin="checker" rgb1=".52 .55 .58" rgb2=".44 .47 .5" width="512" height="512" mark="edge" markrgb=".6 .62 .65"/>
     <material name="grid" texture="grid" texrepeat="20 20" reflectance=".03"/>
+    <texture name="ramp" type="2d" builtin="checker" rgb1=".62 .55 .45" rgb2=".55 .48 .38" width="256" height="256"/>
+    <material name="ramp" texture="ramp" texrepeat="8 8" texuniform="true" reflectance=".02"/>
     <mesh name="frame_top" file="frame_top.stl"/>
     <mesh name="frame_base" file="frame_base.stl"/>
     <mesh name="frame_floor" file="frame_floor.stl"/>
@@ -229,7 +251,7 @@ def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0)):
   <worldbody>
     <light pos="0.6 -0.4 1.6" dir="-0.35 0.25 -1" diffuse=".6 .6 .58" castshadow="true"/>
     <light pos="-0.8 0.6 1.2" dir="0.5 -0.4 -1" diffuse=".25 .25 .28" castshadow="false"/>
-    <geom name="floor" type="plane" size="5 5 .1" material="grid" friction="1 .005 .0001" contype="1" conaffinity="1"/>
+    <geom name="floor" type="plane" size="5 5 .1" material="grid" friction="1 .005 .0001" contype="1" conaffinity="1"/>{_terrain_xml(terrain)}
     <body name="trunk" pos="0 0 {start_height}">
       <freejoint name="root"/>
       <geom name="plate_base" type="box" pos="0 0 {Z_BASE + pt/2}" size="{px/2} {py/2} {pt/2}" mass="0" group="3" contype="1" conaffinity="1"/>
@@ -250,9 +272,9 @@ def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0)):
 </mujoco>"""
 
 
-def load(start_height=0.19, electronics_xy=(0.0, 0.0)):
+def load(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None):
     import mujoco
-    return mujoco.MjModel.from_xml_string(make_xml(start_height, electronics_xy))
+    return mujoco.MjModel.from_xml_string(make_xml(start_height, electronics_xy, terrain))
 
 
 if __name__ == "__main__":
