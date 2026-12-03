@@ -17,10 +17,19 @@ Sources: sim/cad/cad_dims.json (extracted from CAD Files/*.f3d by cad/extract_di
   * servo mass/size/torque: servo_spec.py (Dynamixel AX-12A).
 Photos of the real robot (Robotis Bioloid parts: AX-12A servos, CM-530 controller, F-frame
 brackets) confirm the X frame, the diagonal legs and the hip-yaw -> femur bracket offset R1.
-ESTIMATES (no exact source): R1 (3 cm), leg angle (45 deg), plate stacking height, controller /
-battery mass, link structure masses.
-Check: with this geometry the coded creep keeps the CoM inside the 3-foot support triangle for
-the whole cycle (+2.5 cm margin), as observed on the real robot; other leg layouts do not.
+Visual + inertial geometry: sim/assets/*.stl, exported from the CAD part files by
+cad/export_meshes.py (frame top/base/floor, tibia side plates, end-effector).  Their masses are
+CAD volume x density (sim/assets/parts.json); MuJoCo takes their inertia from the meshes.  The CAD
+frame plates are square but the photos show them cut to an X, so export_meshes.py applies that
+cut.  Each tibia is two CAD side plates clamping the knee servo's horn and idler (the 8 mm horn
+hole is the knee axis).  The hip servo sits between the plates at each arm tip; the femur servo
+hangs under the hip bracket (its 5 cm body ~ the code's 5.5 cm hip drop); the knee servo body
+rides on the femur.  There is no assembly file, so how the parts stack is read off the photos.
+ESTIMATES (no exact source): R1 (3 cm), leg angle (45 deg), plate stacking height, X-cut widths,
+floor-plate height, controller / battery size and mass, Bioloid bracket masses.
+Check: with this geometry the coded creep keeps the whole-body CoM inside the 3-foot support
+triangle for the whole cycle (physics run: min +2.2 cm), as observed on the real robot; other
+leg layouts do not.
 
 LEG DIRECTION: from the photo in the README the legs radiate diagonally from the four corner arms
 (X / spider layout), so each leg frame's x axis points ~45deg off the body axes along the
@@ -54,11 +63,27 @@ LEG_MOUNT = {                                    # (hip x, hip y, leg-frame yaw 
     "C": (-HIP_X, -HIP_Y, -135), "D": (+HIP_X, -HIP_Y, -45),     # rear-right, front-right
 }
 PLATE = (_DIMS["frame_plate"]["z"] * CM, _DIMS["frame_plate"]["x"] * CM, _DIMS["frame_plate"]["thickness"] * CM)
-PLATE_MASS = 0.057           # kg per plate: 3 mm acrylic (1.18 g/cm3) at ~65% fill - estimate
-SANDWICH = sv.BODY[2]        # base plate underside z=0, top plate at z = servo height (assumed)
-ELECTRONICS_MASS = 0.15      # kg CM-530 controller (+ small LiPo; tethered in the photos) - estimate
-MASS_HIP_LINK, MASS_FEMUR_LINK, MASS_TIBIA = 0.020, 0.030, 0.035   # structure only, servos added separately
-FOOT_R = 0.012
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+_PARTS = json.load(open(os.path.join(ASSETS, "parts.json")))     # cad/export_meshes.py
+PART_MASS = {k: v["mass_kg"] for k, v in _PARTS.items()}        # CAD volume x density
+SANDWICH = sv.BODY[2]        # base plate underside z=0, top plate at z = 4 cm (hip servo + horn)
+FLOOR_Z = -0.03              # 'additional floor' plate below the base - estimate
+# Electronics (estimates): CM-530 controller on the top plate, battery between the plates.
+CONTROLLER = dict(size=(0.066, 0.052, 0.030), mass=0.060)
+BATTERY = dict(size=(0.070, 0.035, 0.020), mass=0.090)
+ELECTRONICS_MASS = CONTROLLER["mass"] + BATTERY["mass"]
+# Bioloid aluminium/plastic F-frames + screws per link (estimate: ~5-6 g per frame)
+MASS_HIP_LINK, MASS_FEMUR_LINK = 0.015, 0.020
+FOOT_R, FOOT_MASS = 0.012, 0.008
+# AX-12A: the horn axis sits ~11.5 mm from one end of the 50 mm body, so the body centre is
+# 13.5 mm from the axis along its long side.  The horn axis is along the 32 mm side.
+SERVO_AXIS_OFF = sv.BODY[0] / 2 - 0.0115
+TIBIA_GAP = sv.BODY[1] / 2 + 0.0035   # tibia plates either side of the knee servo + horn/idler
+END_EFFECTOR_LEN = 0.0454
+
+C_ACRYLIC, C_SERVO, C_BRACKET = ".94 .94 .91 1", ".07 .07 .08 1", ".70 .72 .75 1"
+C_HORN, C_PLA, C_FOOT, C_CTRL = ".55 .56 .58 1", ".86 .16 .14 1", ".96 .95 .9 1", ".72 .74 .76 1"
+VIS = 'contype="0" conaffinity="0" group="1"'
 
 
 def is_left(n):
@@ -73,34 +98,72 @@ def leg_to_trunk(n, x, y, z):
     return np.array([hx + c * x - s * y, hy + s * x + c * y, z])
 
 
-def _servo_geom(pos, rgba=".12 .12 .14 1"):
-    a, b, c = (d / 2 for d in sv.BODY)
-    return (f'<geom type="box" pos="{pos}" size="{a} {b} {c}" mass="{sv.MASS}" '
-            f'rgba="{rgba}" contype="0" conaffinity="0"/>')
+def _servo(pos, long_axis="x", mass=True):
+    """AX-12A body box; horn axis along local y unless long_axis says otherwise."""
+    L, W, D = (d / 2 for d in sv.BODY)       # 50 long, 32 along the horn axis, 40 deep
+    size = {"x": (L, W, D), "z": (D, W, L), "hip": (L, D, W)}[long_axis]
+    m = f'mass="{sv.MASS}"' if mass else 'mass="0"'
+    return f'<geom type="box" pos="{pos}" size="{size[0]} {size[1]} {size[2]}" {m} rgba="{C_SERVO}" {VIS}/>'
+
+
+def _horns(x, z, gap, axis="y"):
+    """Horn + idler discs on both sides of a servo whose axis passes through (x, ., z)."""
+    return "".join(
+        f'<geom type="cylinder" fromto="{x} {sy*gap} {z} {x} {sy*(gap+0.003)} {z}" size="0.011" '
+        f'mass="0" rgba="{C_HORN}" {VIS}/>' for sy in (1, -1))
+
+
+def _bracket(p0, p1, gap, mass):
+    """Bioloid F-frame: two side plates at y=+-gap joining p0 -> p1 (x, z), split mass."""
+    return "".join(
+        f'<geom type="box" fromto="{p0[0]} {sy*gap} {p0[1]} {p1[0]} {sy*gap} {p1[1]}" '
+        f'size="0.009 0.0012" mass="{mass/2}" rgba="{C_BRACKET}" {VIS}/>' for sy in (1, -1))
 
 
 def _leg_xml(n):
     hx, hy, yaw = LEG_MOUNT[n]
     yaw_axis = "0 0 -1" if is_left(n) else "0 0 1"
-    # servo bodies: the femur servo rides on the hip bracket at the femur pivot, the knee servo on the femur
+    g = sv.BODY[1] / 2 + 0.002                       # bracket plates just outside the servo sides
+    tib = TIBIA_GAP
+    ee_x = L_TIBIA - END_EFFECTOR_LEN
+    # hip: yaw horn under the base plate -> F-frame -> femur servo hanging vertically, its horn
+    #      axis (femur pivot) R1 out and L_HIP_DROP down.  The 5.5 cm drop is ~ the servo length.
+    # femur: horn -> two F-frames -> knee servo body (on the femur), axis at L_FEMUR.
+    # tibia: two CAD tibia plates clamp the knee horn/idler; CAD end-effector + ball foot.
     return f"""
     <body name="hip_{n}" pos="{hx} {hy} 0" euler="0 0 {yaw}">
-      <geom type="capsule" fromto="0 0 0 {R1} 0 {-L_HIP_DROP}" size="0.008" mass="{MASS_HIP_LINK}" rgba=".7 .7 .75 1" contype="0" conaffinity="0"/>
-      {_servo_geom(f"{R1} 0 {-L_HIP_DROP}")}
       <joint name="yaw_{n}" type="hinge" axis="{yaw_axis}" range="-90 90" damping="0.05" armature="{sv.ARMATURE}"/>
+      <geom type="cylinder" fromto="0 0 0 0 0 -0.004" size="0.011" mass="0" rgba="{C_HORN}" {VIS}/>
+      <geom type="box" pos="{R1/2} 0 -0.005" size="{R1/2 + 0.012} {g} 0.0012" mass="{MASS_HIP_LINK/3}" rgba="{C_BRACKET}" {VIS}/>
+      {_bracket((R1, -0.005), (R1, -L_HIP_DROP), g, 2 * MASS_HIP_LINK / 3)}
+      {_servo(f"{R1} 0 {-L_HIP_DROP + SERVO_AXIS_OFF}", "z")}
       <body name="femur_{n}" pos="{R1} 0 {-L_HIP_DROP}">
         <joint name="femur_{n}" type="hinge" axis="0 -1 0" range="-100 120" damping="0.05" armature="{sv.ARMATURE}"/>
-        <geom type="capsule" fromto="0 0 0 {L_FEMUR} 0 0" size="0.007" mass="{MASS_FEMUR_LINK}" rgba=".8 .5 .2 1" contype="0" conaffinity="0"/>
-        {_servo_geom(f"{L_FEMUR} 0 0")}
+        {_horns(0, 0, sv.BODY[1] / 2)}
+        {_bracket((0, 0), (L_FEMUR - SERVO_AXIS_OFF - 0.02, 0), g + 0.003, MASS_FEMUR_LINK)}
+        {_servo(f"{L_FEMUR - SERVO_AXIS_OFF} 0 0", "x")}
         <body name="tibia_{n}" pos="{L_FEMUR} 0 0">
           <joint name="knee_{n}" type="hinge" axis="0 -1 0" range="-150 60" damping="0.05" armature="{sv.ARMATURE}"/>
-          <geom type="capsule" fromto="0 0 0 {L_TIBIA} 0 0" size="0.008" mass="{MASS_TIBIA}" rgba=".3 .3 .3 1" contype="0" conaffinity="0"/>
-          <geom name="foot_{n}" type="sphere" pos="{L_TIBIA} 0 0" size="{FOOT_R}" mass="0.01"
-                friction="1.2 0.02 0.002" contype="1" conaffinity="1" rgba="1 .2 .2 1"/>
-          <site name="tip_{n}" pos="{L_TIBIA} 0 0" size="0.004"/>
+          {_horns(0, 0, sv.BODY[1] / 2)}
+          <geom type="mesh" mesh="tibia_plate" pos="0 {tib} 0" mass="{PART_MASS['tibia_plate']}" rgba="{C_ACRYLIC}" {VIS}/>
+          <geom type="mesh" mesh="tibia_plate" pos="0 {-tib} 0" mass="{PART_MASS['tibia_plate']}" rgba="{C_ACRYLIC}" {VIS}/>
+          <geom type="mesh" mesh="end_effector" pos="{ee_x} 0 0" mass="{PART_MASS['end_effector']}" rgba="{C_PLA}" {VIS}/>
+          <geom name="foot_{n}" type="sphere" pos="{L_TIBIA} 0 0" size="{FOOT_R}" mass="{FOOT_MASS}"
+                friction="1.2 0.02 0.002" contype="1" conaffinity="1" rgba="{C_FOOT}"/>
+          <site name="tip_{n}" pos="{L_TIBIA} 0 0" size="0.004" group="4"/>
         </body>
       </body>
     </body>"""
+
+
+def _hip_servo(n):
+    """Hip-yaw servo sandwiched between the plates at the arm tip, body running inward."""
+    hx, hy, yaw = LEG_MOUNT[n]
+    c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+    cx, cy = hx - c * SERVO_AXIS_OFF, hy - s * SERVO_AXIS_OFF
+    L, W, D = (d / 2 for d in sv.BODY)
+    return (f'<geom type="box" pos="{cx:.5f} {cy:.5f} {PLATE[2] + W}" euler="0 0 {yaw}" '
+            f'size="{L} {D} {W}" mass="{sv.MASS}" rgba="{C_SERVO}" {VIS}/>')
 
 
 def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0)):
@@ -110,25 +173,40 @@ def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0)):
         f'forcerange="-{sv.STALL_TORQUE} {sv.STALL_TORQUE}"/>\n    '
         for n in LEG_NAMES for j in ("yaw", "femur", "knee"))
     px, py, pt = PLATE
-    hip_servos = "\n      ".join(
-        _servo_geom(f"{LEG_MOUNT[n][0]} {LEG_MOUNT[n][1]} {SANDWICH/2}") for n in LEG_NAMES)
+    hip_servos = "\n      ".join(_hip_servo(n) for n in LEG_NAMES)
+    ex, ey = electronics_xy
+    cs, bs = CONTROLLER["size"], BATTERY["size"]
     return f"""<mujoco model="venom">
+  <compiler meshdir="{ASSETS}"/>
   <option timestep="0.002" gravity="0 0 -9.81"/>
-  <visual><global offwidth="1280" offheight="720"/></visual>
+  <visual>
+    <global offwidth="1920" offheight="1080"/>
+    <quality shadowsize="4096" offsamples="8"/>
+    <headlight ambient=".3 .3 .3" diffuse=".3 .3 .3" specular=".1 .1 .1"/>
+    <map znear="0.005"/>
+  </visual>
   <asset>
-    <texture type="skybox" builtin="gradient" rgb1=".6 .75 .9" rgb2=".1 .15 .25" width="64" height="64"/>
-    <texture name="grid" type="2d" builtin="checker" rgb1=".25 .3 .35" rgb2=".18 .22 .27" width="256" height="256"/>
-    <material name="grid" texture="grid" texrepeat="12 12" reflectance=".1"/>
+    <texture type="skybox" builtin="gradient" rgb1=".78 .84 .9" rgb2=".32 .38 .46" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1=".52 .55 .58" rgb2=".44 .47 .5" width="512" height="512" mark="edge" markrgb=".6 .62 .65"/>
+    <material name="grid" texture="grid" texrepeat="20 20" reflectance=".03"/>
+    <mesh name="frame_top" file="frame_top.stl"/>
+    <mesh name="frame_base" file="frame_base.stl"/>
+    <mesh name="frame_floor" file="frame_floor.stl"/>
+    <mesh name="tibia_plate" file="tibia_plate.stl"/>
+    <mesh name="end_effector" file="end_effector.stl"/>
   </asset>
   <worldbody>
-    <light pos="0 0 2" dir="0 0 -1" diffuse=".8 .8 .8"/>
+    <light pos="0.6 -0.4 1.6" dir="-0.35 0.25 -1" diffuse=".6 .6 .58" castshadow="true"/>
+    <light pos="-0.8 0.6 1.2" dir="0.5 -0.4 -1" diffuse=".25 .25 .28" castshadow="false"/>
     <geom name="floor" type="plane" size="5 5 .1" material="grid" friction="1 .005 .0001" contype="1" conaffinity="1"/>
     <body name="trunk" pos="0 0 {start_height}">
       <freejoint name="root"/>
-      <geom name="plate_base" type="box" pos="0 0 {pt/2}" size="{px/2} {py/2} {pt/2}" mass="{PLATE_MASS}" rgba=".15 .45 .75 .9" contype="1" conaffinity="1"/>
-      <geom name="plate_top" type="box" pos="0 0 {SANDWICH+pt/2}" size="{px/2} {py/2} {pt/2}" mass="{PLATE_MASS}" rgba=".15 .45 .75 .9" contype="0" conaffinity="0"/>
-      <geom name="plate_floor" type="box" pos="0 0 {-0.03}" size="{px/2} {py/2} {pt/2}" mass="{PLATE_MASS}" rgba=".15 .45 .75 .5" contype="0" conaffinity="0"/>
-      <geom name="electronics" type="box" pos="{electronics_xy[0]} {electronics_xy[1]} {SANDWICH/2}" size="0.04 0.04 0.012" mass="{ELECTRONICS_MASS}" rgba=".2 .7 .3 1" contype="0" conaffinity="0"/>
+      <geom name="plate_base" type="box" pos="0 0 {pt/2}" size="{px/2} {py/2} {pt/2}" mass="0" group="3" contype="1" conaffinity="1"/>
+      <geom type="mesh" mesh="frame_base" mass="{PART_MASS['frame_base']}" rgba="{C_ACRYLIC}" {VIS}/>
+      <geom type="mesh" mesh="frame_top" pos="0 0 {SANDWICH}" mass="{PART_MASS['frame_top']}" rgba="{C_ACRYLIC}" {VIS}/>
+      <geom type="mesh" mesh="frame_floor" pos="0 0 {FLOOR_Z}" mass="{PART_MASS['frame_floor']}" rgba=".9 .9 .88 .85" {VIS}/>
+      <geom name="controller" type="box" pos="{ex} {ey} {SANDWICH + pt + cs[2]/2}" size="{cs[0]/2} {cs[1]/2} {cs[2]/2}" mass="{CONTROLLER['mass']}" rgba="{C_CTRL}" {VIS}/>
+      <geom name="battery" type="box" pos="{ex} {ey} {pt + bs[2]/2 + 0.004}" size="{bs[0]/2} {bs[1]/2} {bs[2]/2}" mass="{BATTERY['mass']}" rgba=".2 .25 .6 1" {VIS}/>
       {hip_servos}
       <site name="imu" pos="0 0 {SANDWICH/2}"/>{legs}
     </body>

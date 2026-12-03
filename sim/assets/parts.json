@@ -1,0 +1,92 @@
+{
+ "frame_top": {
+  "volume_cm3": 44.271,
+  "mass_kg": 0.0522,
+  "density": 1180.0,
+  "watertight": true,
+  "bounds_m": [
+   [
+    -0.0795,
+    -0.0758,
+    0.0
+   ],
+   [
+    0.0795,
+    0.0758,
+    0.003
+   ]
+  ]
+ },
+ "frame_base": {
+  "volume_cm3": 48.954,
+  "mass_kg": 0.0578,
+  "density": 1180.0,
+  "watertight": true,
+  "bounds_m": [
+   [
+    -0.0795,
+    -0.0758,
+    0.0
+   ],
+   [
+    0.0795,
+    0.0758,
+    0.003
+   ]
+  ]
+ },
+ "frame_floor": {
+  "volume_cm3": 54.886,
+  "mass_kg": 0.0648,
+  "density": 1180.0,
+  "watertight": true,
+  "bounds_m": [
+   [
+    -0.0806,
+    -0.077,
+    0.0
+   ],
+   [
+    0.0806,
+    0.077,
+    0.003
+   ]
+  ]
+ },
+ "tibia_plate": {
+  "volume_cm3": 12.348,
+  "mass_kg": 0.0146,
+  "density": 1180.0,
+  "watertight": false,
+  "bounds_m": [
+   [
+    -0.0461,
+    -0.0015,
+    -0.0198
+   ],
+   [
+    0.1256,
+    0.0015,
+    0.02
+   ]
+  ]
+ },
+ "end_effector": {
+  "volume_cm3": 17.057,
+  "mass_kg": 0.0127,
+  "density": 744.0,
+  "watertight": true,
+  "bounds_m": [
+   [
+    0.0,
+    -0.007,
+    -0.023
+   ],
+   [
+    0.0454,
+    0.007,
+    0.023
+   ]
+  ]
+ }
+}

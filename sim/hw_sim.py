@@ -47,12 +47,16 @@ class SimWorld:
         self.warnings = 0
         self.max_tilt = 0.0              # peak |roll| or |pitch| in degrees
         self.log = []                    # (t, x, y, z) trunk samples
+        self.support_margins = []        # CoM margin inside the 3-foot support triangle (m)
+        self._trunk = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_BODY, "trunk")
+        self._foot_geoms = [mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_GEOM, f"foot_{n}")
+                            for n in vm.LEG_NAMES]
         self._rec = record is not None
         if self._rec:
             self.frames, self.fps, self._next_frame = [], fps, 0.0
             self.renderer = mujoco.Renderer(self.m, size[1], size[0])
             self.cam = mujoco.MjvCamera()
-            self.cam.distance, self.cam.azimuth, self.cam.elevation = 0.8, 150, -18
+            self.cam.distance, self.cam.azimuth, self.cam.elevation = 0.62, 150, -16
         self._act = {n: mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_ACTUATOR, n)
                      for n in [f"{j}_{l}" for l in vm.LEG_NAMES for j in ("yaw", "femur", "knee")]}
 
@@ -96,11 +100,28 @@ class SimWorld:
         self.log.append((self.d.time, *self.d.qpos[:3]))
         _, _, r, p = self.trunk_pose()
         self.max_tilt = max(self.max_tilt, abs(r), abs(p))
+        self._track_support()
         if self.t_limit is not None and self.d.time >= self.t_limit:
             raise StopSim()
 
+    def _track_support(self):
+        """While exactly 3 feet are on the floor, record how far the whole-body CoM (ground
+        projection) is inside their support triangle (negative = outside, would tip)."""
+        feet = [self.d.geom_xpos[g][:2] for g in self._foot_geoms
+                if self.d.geom_xpos[g][2] < vm.FOOT_R + 0.002]
+        if len(feet) != 3:
+            return
+        c = self.d.subtree_com[self._trunk][:2]
+        a, b, e = feet
+        if (b[0]-a[0])*(e[1]-a[1]) - (b[1]-a[1])*(e[0]-a[0]) < 0: b, e = e, b   # counter-clockwise
+        def side(p, q):                                  # signed distance of c left of edge p->q
+            d = q - p
+            return (d[0]*(c[1]-p[1]) - d[1]*(c[0]-p[0])) / (np.hypot(*d) + 1e-12)
+        m = min(side(a, b), side(b, e), side(e, a))
+        self.support_margins.append(m)
+
     def _frame(self):
-        self.cam.lookat[:] = 0.9 * self.cam.lookat + 0.1 * np.array([*self.d.qpos[:2], 0.06])
+        self.cam.lookat[:] = 0.9 * self.cam.lookat + 0.1 * np.array([*self.d.qpos[:2], 0.10])
         self.renderer.update_scene(self.d, self.cam)
         self.frames.append(self.renderer.render().copy())
 

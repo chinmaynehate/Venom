@@ -31,6 +31,7 @@ def main():
         p0, *_ = world.trunk_pose()
         t0 = world.d.time
         world.max_tilt = 0.0
+        world.support_margins.clear()
         world.t_limit = t0 + a.seconds
         try:
             while True:
@@ -43,6 +44,12 @@ def main():
     print(f"gait={a.gait} sim_time={world.d.time - t0:.1f}s unmapped_servo_writes={world.warnings}")
     print(f"moved dx={dx*100:+.1f} cm dy={dy*100:+.1f} cm (|d|={dist*100:.1f} cm, {dist*100/a.seconds:.2f} cm/s) "
           f"final height={p1[2]*100:.1f} cm yaw={yaw:.1f}\npeak tilt={world.max_tilt:.1f} deg (roll/pitch), final roll={roll:.1f} pitch={pitch:.1f}")
+    sm = world.support_margins
+    if sm:
+        import numpy as np
+        sm = np.array(sm) * 100
+        print(f"3-foot stance CoM margin: min={sm.min():+.2f} cm median={np.median(sm):+.2f} cm "
+              f"(outside triangle {100*np.mean(sm < 0):.0f}% of 3-foot samples)")
     if a.video:
         world.save_video(a.video); print("video:", a.video, f"({len(world.frames)} frames)")
 
