@@ -10,9 +10,12 @@ Frames:
   end_effector : foot clamp, convex hull (the part is not a simple extrusion), its long axis on
       +x, origin at the end that slots into the tibia plates.
 
-The CAD frame top / base are square plates, but the photos of the robot show an X-shaped
-(spider) frame: the plates were cut down between the corner arms.  X_FRAME applies that cut,
-keeping the CAD hole pattern and hip positions; arm and centre widths are photo estimates.
+The CAD frame top / base are plain 15.4 x 16.13 cm rectangles, but the photos of the built robot
+show that rectangle with an arm at each corner, pointing out along the diagonal; each hip servo
+lies on an arm (horn up, at the arm tip, body running inward) between the two plates.  FRAME_ARMS
+adds those arms (sizes read off the photos, against the 50 mm AX-12A and the 17 cm tibia plates)
+and writes the resulting hip-axis positions to assets/frame.json.  The top plate also gets a
+hole for each hip horn and a window over each hip servo's label, as on the robot.
 """
 import json, os, sys
 import numpy as np
@@ -26,7 +29,10 @@ OUT = os.path.join(HERE, "..", "assets")
 ACRYLIC = 1180.0             # kg/m3, laser-cut plates
 PLA = 1240.0 * 0.6           # kg/m3, printed parts at ~60 % effective fill (estimate)
 
-X_FRAME = dict(centre=0.090, arm_width=0.050, tip_radius=0.025)   # m, photo estimates
+# m, photo estimates: hip axis `reach` beyond the plate corner along the 45 deg diagonal; the
+# arm is `width` wide (AX-12A is 40 mm deep) and rounded at the tip around the hip axis
+FRAME_ARMS = dict(reach=0.050, width=0.046, tip_radius=0.024)
+HORN_HOLE_R = 0.0115         # top plate: clearance hole for the 21 mm yaw horn
 
 
 def _fix(m):
@@ -52,36 +58,53 @@ def _plate_shape(name, normal=1, uv=(0, 2), centre=True):
     cap = max(faces, key=rank)
     polys = sorted((Polygon(l[:, uv] * 0.01) for l in cap[2] if len(l) > 2), key=lambda g: -g.area)
     polys = [g if g.is_valid else g.buffer(0) for g in polys]
-    shape = polys[0]
-    for h in polys[1:]: shape = shape.difference(h)
+    from shapely.ops import unary_union
+    # some cutouts are stored as several loops that touch: merge them (slightly grown so touching
+    # loops fuse) before cutting, else the extrusion has non-manifold edges
+    holes = unary_union([h.buffer(2e-6, join_style=2) for h in polys[1:]]) if len(polys) > 1 else None
+    shape = polys[0].difference(holes) if holes is not None else polys[0]
     if centre:
         x0, y0, x1, y1 = polys[0].bounds
         shape = translate(shape, -(x0 + x1) / 2, -(y0 + y1) / 2)
     return shape, (max(offs) - min(offs)) * 0.01
 
 
-def _x_shape():
+def hips():
+    """(x, y) of the front-left hip axis, trunk frame (metres); the others are mirror images."""
+    d = json.load(open(os.path.join(HERE, "cad_dims.json")))["frame_plate"]
+    r = FRAME_ARMS["reach"] / np.sqrt(2)
+    return d["x"] / 2 * 0.01 + r, d["z"] / 2 * 0.01 + r
+
+
+def _frame_shape(shape, top):
     from shapely.geometry import Point, LineString, box
+    from shapely.affinity import rotate, translate
     from shapely.ops import unary_union
-    hx, hy = _hips()
-    c = X_FRAME["centre"] / 2
-    arms = [LineString([(0, 0), (sx * hx, sy * hy)]).buffer(X_FRAME["arm_width"] / 2, cap_style=2)
-            for sx in (1, -1) for sy in (1, -1)]
-    tips = [Point(sx * hx, sy * hy).buffer(X_FRAME["tip_radius"]) for sx in (1, -1) for sy in (1, -1)]
-    return unary_union([box(-c, -c, c, c)] + arms + tips)
+    hx, hy = hips()
+    parts, cuts = [shape], []
+    for sx in (1, -1):
+        for sy in (1, -1):
+            h = np.array([sx * hx, sy * hy])
+            u = h / np.linalg.norm(h)
+            a = h - u * (FRAME_ARMS["reach"] + 0.03)            # start well inside the plate
+            parts.append(LineString([tuple(a), tuple(h)]).buffer(FRAME_ARMS["width"] / 2, cap_style=2))
+            parts.append(Point(*h).buffer(FRAME_ARMS["tip_radius"], resolution=24))
+            if top:
+                cuts.append(Point(*h).buffer(HORN_HOLE_R, resolution=24))
+                # window over the hip servo's label (servo frame: horn at 0, body towards -x)
+                win = box(-0.036, -0.012, -0.016, 0.012).buffer(0.002, resolution=4)
+                ang = np.degrees(np.arctan2(u[1], u[0]))
+                cuts.append(translate(rotate(win, ang, origin=(0, 0)), *h))
+    out = unary_union(parts)
+    return out.difference(unary_union(cuts)) if cuts else out
 
 
-def plate(name, x_cut):
+def plate(name, arms, top=False):
     import trimesh
     shape, th = _plate_shape(name)
-    if x_cut:
-        shape = shape.intersection(_x_shape())
+    if arms:
+        shape = _frame_shape(shape, top)
     return _fix(trimesh.creation.extrude_polygon(shape, th))
-
-
-def _hips():
-    d = json.load(open(os.path.join(HERE, "cad_dims.json")))["hip_span"]
-    return d["x"] / 2 * 0.01, d["z"] / 2 * 0.01        # (fore-aft, lateral)
 
 
 def tibia_plate():
@@ -115,7 +138,7 @@ def end_effector():
 def main():
     os.makedirs(OUT, exist_ok=True)
     parts = {
-        "frame_top": (plate("frame top", True), ACRYLIC),
+        "frame_top": (plate("frame top", True, top=True), ACRYLIC),
         "frame_base": (plate("frame base", True), ACRYLIC),
         "frame_floor": (plate("frame additional floor", False), ACRYLIC),
         "tibia_plate": (tibia_plate(), ACRYLIC),
@@ -130,6 +153,9 @@ def main():
         print(f"{name:13s} vol={m.volume*1e6:6.2f} cm3 mass={m.volume*rho*1000:5.1f} g "
               f"watertight={m.is_watertight} extents(cm)={np.round(m.extents*100, 2)}")
     json.dump(info, open(os.path.join(OUT, "parts.json"), "w"), indent=1)
+    hx, hy = hips()
+    json.dump(dict(hip_x=round(hx, 5), hip_y=round(hy, 5), **FRAME_ARMS), open(os.path.join(OUT, "frame.json"), "w"), indent=1)
+    print(f"hips at (+-{hx*100:.2f}, +-{hy*100:.2f}) cm -> spacing {2*hx*100:.1f} x {2*hy*100:.1f} cm")
 
 
 if __name__ == "__main__":
