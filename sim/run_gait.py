@@ -2,7 +2,7 @@
 
   .venv/bin/python sim/run_gait.py --gait creep --seconds 20 --video sim/creep.mp4
   .venv/bin/mjpython sim/run_gait.py --gait creep --view      # live 3D viewer (macOS: mjpython)
-Gaits: creep | trot | trot_back
+Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on the spot)
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -11,7 +11,7 @@ import hw_sim
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gait", default="creep", choices=["creep", "trot", "trot_back"])
+    ap.add_argument("--gait", default="creep", choices=["creep", "trot", "trot_back", "spot_rotate_left", "spot_rotate_right"])
     ap.add_argument("--seconds", type=float, default=15.0)
     ap.add_argument("--video")
     ap.add_argument("--settle", type=float, default=1.0)
@@ -30,16 +30,18 @@ def main():
         with contextlib.redirect_stdout(io.StringIO()):          # silence "Connecting to the I2C Bus..."
             import constants as k
             from Quadruped import Quadruped
-        mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK}[a.gait]
+        mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
+                "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT}[a.gait]
         venom = Quadruped(k.servoId)
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
         venom.go2CreepStartPosition()
         world.snap_to_ctrl()
         world.advance(a.settle)
-        p0, *_ = world.trunk_pose()
+        p0, yaw0, *_ = world.trunk_pose()
         t0 = world.d.time
         world.max_tilt = 0.0
+        world.yaw_turned = 0.0
         world.support_margins.clear()
         world.t_limit = t0 + a.seconds
         try:
@@ -52,7 +54,9 @@ def main():
     dist = math.hypot(dx, dy)
     print(f"gait={a.gait} sim_time={world.d.time - t0:.1f}s unmapped_servo_writes={world.warnings}")
     print(f"moved dx={dx*100:+.1f} cm dy={dy*100:+.1f} cm (|d|={dist*100:.1f} cm, {dist*100/max(world.d.time - t0, 1e-9):.2f} cm/s) "
-          f"final height={p1[2]*100:.1f} cm yaw={yaw:.1f}\npeak tilt={world.max_tilt:.1f} deg (roll/pitch), final roll={roll:.1f} pitch={pitch:.1f}")
+          f"final height={p1[2]*100:.1f} cm yaw={yaw:.1f}\n"
+          f"turned {(yaw - yaw0 + 180) % 360 - 180:+.1f} deg net ({world.yaw_turned:+.0f} deg total, "
+          f"{world.yaw_turned / max(world.d.time - t0, 1e-9):+.1f} deg/s; + = left / counter-clockwise)\npeak tilt={world.max_tilt:.1f} deg (roll/pitch), final roll={roll:.1f} pitch={pitch:.1f}")
     sm = world.support_margins
     if sm:
         import numpy as np

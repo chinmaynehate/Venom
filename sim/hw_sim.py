@@ -48,6 +48,7 @@ class SimWorld:
         self.t_limit = None
         self.warnings = 0
         self.max_tilt = 0.0              # peak |roll| or |pitch| in degrees
+        self.yaw_turned, self._last_yaw = 0.0, None   # accumulated heading change (deg, + = left)
         self.log = []                    # (t, x, y, z) trunk samples
         self.support_margins = []        # (feet down, CoM margin inside support polygon in m | None)
         self._substep = 0
@@ -108,8 +109,11 @@ class SimWorld:
             if self.viewer is not None and self._substep % 8 == 0:
                 self._sync_viewer()
         self.log.append((self.d.time, *self.d.qpos[:3]))
-        _, _, r, p = self.trunk_pose()
+        _, yaw, r, p = self.trunk_pose()
         self.max_tilt = max(self.max_tilt, abs(r), abs(p))
+        if self._last_yaw is not None:                       # unwrapped heading change (deg)
+            self.yaw_turned += (yaw - self._last_yaw + 180) % 360 - 180
+        self._last_yaw = yaw
         if self.t_limit is not None and self.d.time >= self.t_limit:
             raise StopSim()
 

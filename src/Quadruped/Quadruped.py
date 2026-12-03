@@ -26,6 +26,7 @@ class Quadruped:
     def setDefaults(self):
         self.creep = Creep()
         self.trot = Trot()
+        self.spotRotate = SpotRotate()
 
     def setID(self,ID):
         for i in range(0,4):
@@ -77,6 +78,7 @@ class Quadruped:
 
     def go2CreepStartPosition(self):
         # Starting Position for Creep Position
+        self.spotRotateDirection = None       # feet back in the creep stance (SpotRotate() re-reads them)
         
         self.Legs[A].setLegPos(self.creep.DEFAULT_X, self.creep.Y_MIN,self.creep.DEFAULT_Z)
         self.Legs[B].setLegPos(self.creep.DEFAULT_X,-self.creep.Y_MIN,self.creep.DEFAULT_Z)
@@ -288,6 +290,48 @@ class Quadruped:
         
     
 
+    def spotRotateLegY(self,leg,theta,direction):
+        # Leg-frame y for a tangential foot offset theta (cm, + = along the turn).  Each leg's y
+        # axis is square to its diagonal, i.e. tangential to the body; the left legs (A,B) and
+        # right legs (C,D) must push in opposite y senses for the pushes to add up to a yaw.
+        side = -1 if leg in (A,B) else 1
+        return side*direction*theta
+
+    def SpotRotate(self,direction=1):
+        # Spot rotate (turn on the spot): direction +1 = left (counter-clockwise from above), -1 = right.
+        # A creep that rotates instead of translating: one leg at a time steps forward along
+        # the turn, then all four feet push back a quarter stride (the body yaws).  The legs
+        # swing in order round the body (A,B,C,D for left, D,C,B,A for right), starting with
+        # the leg furthest behind, so the lifted leg's two neighbours are always the most
+        # advanced feet and the CoM stays inside the three feet on the ground (sim/: >= 0.75 cm
+        # on the first cycle from the creep stance, ~1.9 cm after).  No re-planting needed.
+        if getattr(self,'spotRotateDirection',None) != direction:
+            # Entering the spot rotate: where are the feet now, as offsets along the turn?
+            if getattr(self,'spotRotateDirection',None) is None:
+                y = {A:self.creep.currentYa, B:self.creep.currentYb, C:self.creep.currentYc, D:self.creep.currentYd}
+            else:
+                y = {n:self.spotRotateLegY(n,self.spotRotateTheta[n],self.spotRotateDirection) for n in (A,B,C,D)}
+            self.spotRotateTheta = {n:self.spotRotateLegY(n,y[n],direction) for n in (A,B,C,D)}   # spotRotateLegY is its own inverse
+            cycle = [A,B,C,D] if direction>0 else [D,C,B,A]
+            k = cycle.index(min(cycle, key=lambda n:self.spotRotateTheta[n]))
+            self.spotRotateOrder = cycle[k:]+cycle[:k]
+            self.spotRotateDirection = direction
+        quarter = (self.spotRotate.Y_MAX-self.spotRotate.Y_MIN)/4
+        for n in self.spotRotateOrder:
+            # Step the leg forward along the turn
+            self.Legs[n].StepInY(self.spotRotateLegY(n,self.spotRotateTheta[n],direction),
+                                 self.spotRotateLegY(n,self.spotRotate.Y_MAX,direction))
+            self.spotRotateTheta[n] = self.spotRotate.Y_MAX
+            time.sleep(0.1)
+            # All four feet push back a quarter stride: the body turns
+            for m in (A,B,C,D):
+                self.spotRotateTheta[m] -= quarter
+                self.Legs[m].setLegPos(self.creep.DEFAULT_X, self.spotRotateLegY(m,self.spotRotateTheta[m],direction), self.Legs[m].z)
+            time.sleep(0.1)
+        # Keep the creep's record of the feet current, so a creep can follow a spot rotate
+        self.creep.currentYa, self.creep.currentYb, self.creep.currentYc, self.creep.currentYd = \
+            [self.spotRotateLegY(n,self.spotRotateTheta[n],direction) for n in (A,B,C,D)]
+
     def walk(self,Mode,diffFactor=None):
         self.go2CreepStartPosition()
         # input("Press Enter")
@@ -300,6 +344,10 @@ class Quadruped:
                 self.Trot(diffFactor,direction=-1)
             elif Mode == CREEP_DYN:
                 self.Creep_w_bump(diffFactor)
+            elif Mode == SPOT_ROTATE_LEFT:
+                self.SpotRotate(1)
+            elif Mode == SPOT_ROTATE_RIGHT:
+                self.SpotRotate(-1)
             else:
                 print("Walking Mode is Not Specified")
                 quit()
@@ -313,6 +361,10 @@ class Quadruped:
             self.Trot(diffFactor,direction=-1)
         elif Mode == CREEP_DYN:
             self.Creep_w_bump(diffFactor)
+        elif Mode == SPOT_ROTATE_LEFT:
+            self.SpotRotate(1)
+        elif Mode == SPOT_ROTATE_RIGHT:
+            self.SpotRotate(-1)
         else:
             print("Walking Mode is Not Specified")
 

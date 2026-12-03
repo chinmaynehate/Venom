@@ -5,7 +5,7 @@ for every pair of visual mesh geoms on different bodies, intersects the two mesh
 Pairs that merely touch (a horn on a servo face) give ~0 volume; anything above --tol mm^3 is
 reported as clipping, with the worst sample time.  Also reports visual geoms below the floor.
 
-  .venv/bin/python sim/check_clipping.py                       # creep, trot, trot_back
+  .venv/bin/python sim/check_clipping.py                       # all gaits incl. spot rotate
   .venv/bin/python sim/check_clipping.py --gait creep --seconds 6
 """
 import argparse, contextlib, io, os, sys
@@ -38,7 +38,8 @@ def record(gait, seconds, every):
         world.snap_to_ctrl()
         world.advance(0.5)
         world.t_limit = world.d.time + seconds
-        mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK}[gait]
+        mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
+                "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT}[gait]
         try:
             while True:
                 venom.walkOnce(mode)
@@ -98,7 +99,7 @@ def check(m, samples, tol_mm3=1.0):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gait", nargs="*", default=["creep", "trot", "trot_back"])
+    ap.add_argument("--gait", nargs="*", default=["creep", "trot", "trot_back", "spot_rotate_left", "spot_rotate_right"])
     ap.add_argument("--seconds", type=float, default=8.0)
     ap.add_argument("--every", type=float, default=0.05)
     ap.add_argument("--tol", type=float, default=1.0, help="mm^3 of overlap that counts as clipping")
