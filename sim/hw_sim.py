@@ -49,6 +49,9 @@ class SimWorld:
         self.warnings = 0
         self.max_tilt = 0.0              # peak |roll| or |pitch| in degrees
         self.yaw_turned, self._last_yaw = 0.0, None   # accumulated heading change (deg, + = left)
+        self.trail = []                  # (t, x, y, yaw deg) of the body centre: drawn on the floor
+        self.show_trail = True
+        self._trail_drawn = -1
         self.log = []                    # (t, x, y, z) trunk samples
         self.support_margins = []        # (feet down, CoM margin inside support polygon in m | None)
         self._substep = 0
@@ -104,6 +107,8 @@ class SimWorld:
             self._substep += 1
             if self._substep % 5 == 0:
                 self._track_support()
+            if self._substep % 10 == 0:
+                self._track_trail()
             if self._rec and self.d.time >= self._next_frame:
                 self._frame(); self._next_frame += 1.0 / self.fps
             if self.viewer is not None and self._substep % 8 == 0:
@@ -122,6 +127,11 @@ class SimWorld:
         if not self.viewer.is_running():
             raise StopSim()
         self.viewer.cam.lookat[:2] = 0.95 * self.viewer.cam.lookat[:2] + 0.05 * self.d.qpos[:2]
+        if self.show_trail and self._trail_drawn != len(self.trail):
+            with self.viewer.lock():
+                self.viewer.user_scn.ngeom = 0
+                self.draw_trail(self.viewer.user_scn)
+            self._trail_drawn = len(self.trail)
         self.viewer.sync()
         if self._wall0 is None:
             self._wall0 = _CLOCK() - self.d.time
@@ -155,7 +165,88 @@ class SimWorld:
     def _frame(self):
         self.cam.lookat[:] = 0.9 * self.cam.lookat + 0.1 * np.array([*self.d.qpos[:2], 0.10])
         self.renderer.update_scene(self.d, self.cam)
+        if self.show_trail:
+            self.draw_trail(self.renderer.scene)
         self.frames.append(self.renderer.render().copy())
+
+    # ---- trajectory trail ----
+    TRAIL_RGBA = np.array([0.95, 0.15, 0.55, 1.0], dtype=np.float32)
+
+    def _track_trail(self):
+        """Body-centre path, sampled every 20 ms; a point is kept once it is 3 mm from the last."""
+        x, y = self.d.qpos[:2]
+        if not self.trail or math.hypot(x - self.trail[-1][1], y - self.trail[-1][2]) > 0.003:
+            self.trail.append((self.d.time, float(x), float(y), self.trunk_pose()[1]))
+
+    def reset_trail(self):
+        self.trail.clear(); self._trail_drawn = -1
+
+    def draw_trail(self, scn, max_segments=1500):
+        """Draw the path as a thin line on the floor (+ a green start dot) into an mjvScene."""
+        pts = self.trail
+        if len(pts) < 2:
+            return
+        step = max(1, len(pts) // max_segments)
+        pts = pts[::step] + [pts[-1]]
+        z = 0.0015
+        def add():
+            if scn.ngeom >= scn.maxgeom:
+                return None
+            g = scn.geoms[scn.ngeom]; scn.ngeom += 1
+            return g
+        g = add()
+        if g is not None:
+            mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_SPHERE, np.array([0.007, 0, 0]),
+                                np.array([pts[0][1], pts[0][2], z]), np.eye(3).ravel(),
+                                np.array([0.1, 0.8, 0.2, 1], dtype=np.float32))
+        for a, b in zip(pts, pts[1:]):
+            g = add()
+            if g is None:
+                return
+            mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_CAPSULE, np.zeros(3), np.zeros(3), np.eye(3).ravel(), self.TRAIL_RGBA)
+            mujoco.mjv_connector(g, mujoco.mjtGeom.mjGEOM_CAPSULE, 0.0025,
+                                 np.array([a[1], a[2], z]), np.array([b[1], b[2], z]))
+
+    def save_trail_plot(self, path, title=""):
+        """Top-down plot of the path with heading arrows; for a curved path, the best-fit circle."""
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        T = np.array(self.trail)
+        if len(T) < 3:
+            return None
+        x, y = T[:, 1] * 100, T[:, 2] * 100
+        fig, ax = plt.subplots(figsize=(6.4, 6.4), dpi=130)
+        ax.plot(x, y, color=self.TRAIL_RGBA[:3], lw=2, label="body centre")
+        ax.plot(x[0], y[0], "o", color=(0.1, 0.7, 0.2), ms=8, label="start")
+        ax.plot(x[-1], y[-1], "s", color=(0.2, 0.2, 0.2), ms=7, label="end")
+        t = T[:, 0]
+        for tk in np.arange(t[0], t[-1], max(1.0, (t[-1] - t[0]) / 12)):        # heading arrows
+            i = int(np.searchsorted(t, tk)); yaw = math.radians(T[i, 3])
+            ax.annotate("", (x[i] + 3 * math.cos(yaw), y[i] + 3 * math.sin(yaw)), (x[i], y[i]),
+                        arrowprops=dict(arrowstyle="->", color="0.3", lw=1))
+        radius = None
+        span = math.hypot(x[-1] - x[0], y[-1] - y[0])
+        if span > 5:                                                              # moved: fit a circle
+            A = np.c_[2 * x, 2 * y, np.ones_like(x)]
+            (cx, cy, c), *_ = np.linalg.lstsq(A, x ** 2 + y ** 2, rcond=None)
+            r = math.sqrt(c + cx ** 2 + cy ** 2)
+            resid = np.abs(np.hypot(x - cx, y - cy) - r).max()
+            if r < 1000:
+                radius = r
+                ax.add_patch(plt.Circle((cx, cy), r, fill=False, ls="--", color="0.55", lw=1,
+                                        label=f"best-fit circle r = {r:.0f} cm (max dev {resid:.1f} cm)"))
+        turned = self.yaw_turned
+        ax.set_title(f"{title}  path {np.sum(np.hypot(np.diff(x), np.diff(y))):.0f} cm, turned {turned:+.0f} deg"
+                     + (f", radius {radius:.0f} cm" if radius else ""), fontsize=10)
+        ax.set_xlabel("x (cm, forward at start)"); ax.set_ylabel("y (cm, left)")
+        ax.set_aspect("equal"); ax.grid(alpha=0.3)
+        pad = 10
+        ax.set_xlim(min(x.min(), x[0]) - pad, max(x.max(), x[0]) + pad)
+        ax.set_ylim(min(y.min(), y[0]) - pad, max(y.max(), y[0]) + pad)
+        ax.legend(loc="best", fontsize=8)
+        fig.tight_layout(); fig.savefig(path); plt.close(fig)
+        return radius
 
     def save_video(self, path):
         import imageio

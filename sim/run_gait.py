@@ -2,6 +2,8 @@
 
   .venv/bin/python sim/run_gait.py --gait creep --seconds 20 --video sim/creep.mp4
   .venv/bin/mjpython sim/run_gait.py --gait creep --view      # live 3D viewer (macOS: mjpython)
+  .venv/bin/python sim/run_gait.py --gait creep_turn_left --seconds 60 --plot path.png
+The body's path is drawn on the floor (videos and viewer; --no-trail turns it off).
 Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on the spot)
        | creep_turn_left | creep_turn_right (creep forward while turning; --diff sets how sharp)
 """
@@ -17,15 +19,23 @@ def main():
     ap.add_argument("--seconds", type=float, default=15.0)
     ap.add_argument("--video")
     ap.add_argument("--diff", type=float, help="turn factor 0..1 for creep_turn_* (default: Creep.TURN_FACTOR)")
+    ap.add_argument("--plot", help="save a top-down plot of the path (png)")
+    ap.add_argument("--overview", action="store_true", help="video / viewer camera high and far back, to see the whole path")
+    ap.add_argument("--no-trail", action="store_true", help="do not draw the path on the floor")
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
     a = ap.parse_args()
 
     world = hw_sim.SimWorld(record=a.video)
+    world.show_trail = not a.no_trail
+    if a.video and a.overview:
+        world.cam.distance, world.cam.elevation = 1.5, -55
     if a.view:
         import mujoco.viewer
         world.viewer = mujoco.viewer.launch_passive(world.m, world.d)
         world.viewer.cam.distance, world.viewer.cam.azimuth, world.viewer.cam.elevation = 0.7, 150, -18
+        if a.overview:
+            world.viewer.cam.distance, world.viewer.cam.elevation = 1.5, -55
         world.viewer.cam.lookat[:] = [0, 0, 0.1]
         if "--seconds" not in sys.argv:
             a.seconds = 1e9                                   # run until the window is closed
@@ -46,6 +56,7 @@ def main():
         t0 = world.d.time
         world.max_tilt = 0.0
         world.yaw_turned = 0.0
+        world.reset_trail()
         world.support_margins.clear()
         world.t_limit = t0 + a.seconds
         try:
@@ -68,6 +79,9 @@ def main():
         on = np.array([m for _, m in sm if m is not None]) * 100
         print(f"static stability: CoM outside support / <3 feet down {tip:.1f}% of the time; "
               f"min margin with >=3 feet down {on.min():+.2f} cm")
+    if a.plot:
+        r = world.save_trail_plot(a.plot, a.gait)
+        print("path plot:", a.plot + (f" (best-fit turning radius {r:.0f} cm)" if r else ""))
     if world.viewer is not None:
         world.viewer.close()
     if a.video:
