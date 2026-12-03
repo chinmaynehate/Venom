@@ -3,8 +3,8 @@ import numpy as np
 class Creep:
     def __init__(self):
         # Creep Parameters
-        self.DEFAULT_X = 7
-        self.DEFAULT_Z = -18
+        self.DEFAULT_X = 9      # was 7: wider stance, more margin (tuned in sim/)
+        self.DEFAULT_Z = -17    # was -18: keeps the femur servos off their 0/180 limit
         self.Y_MAX = 5
         self.Y_MIN = -2
         self.Y_MEAN = (self.Y_MIN+self.Y_MAX)/2  
@@ -17,14 +17,14 @@ class Creep:
 class Trot:	
     def __init__(self):
         # Trot Parameters
-        self.DEFAULT_X = 7
-        self.DEFAULT_Z = -18
+        self.DEFAULT_X = 11     # was 7: wider stance rocks less (tuned in sim/)
+        self.DEFAULT_Z = -17    # was -18
         self.Y_MAX = 5
         self.Y_MIN = -2
           
-        self.Z_STEP_UP_HEIGHT = -12
+        self.Z_STEP_UP_HEIGHT = -15     # was -12: 2 cm foot lift; no femur servo clamping
 
-        self.trotDelay = 0.2
+        self.trotDelay = 0.25   # was 0.2
 
 
 # Dynamic Leg Placing Params

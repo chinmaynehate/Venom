@@ -326,8 +326,8 @@ class Leg:
         if (ID != None):
             self.setIDs(ID)
     
-        self.Z_STEP_UP_HEIGHT = -13
-        self.STEP_UP_DELAY = 0.25
+        self.Z_STEP_UP_HEIGHT = -14     # was -13: 3 cm creep lift (tuned in sim/)
+        self.STEP_UP_DELAY = 0.2        # was 0.25
 
         self.BUMP_STATUS=False
         self.bumpPin=None
