@@ -49,7 +49,7 @@ class SimWorld:
         self.warnings = 0
         self.max_tilt = 0.0              # peak |roll| or |pitch| in degrees
         self.yaw_turned, self._last_yaw = 0.0, None   # accumulated heading change (deg, + = left)
-        self.trail = []                  # (t, x, y, yaw deg) of the body centre: drawn on the floor
+        self.trail = []                  # (t, x, y, z, yaw deg) of the whole-body CoM: drawn in 3D
         self.show_trail = True
         self._trail_drawn = -1
         self.log = []                    # (t, x, y, z) trunk samples
@@ -173,22 +173,23 @@ class SimWorld:
     TRAIL_RGBA = np.array([0.95, 0.15, 0.55, 1.0], dtype=np.float32)
 
     def _track_trail(self):
-        """Body-centre path, sampled every 20 ms; a point is kept once it is 3 mm from the last."""
-        x, y = self.d.qpos[:2]
-        if not self.trail or math.hypot(x - self.trail[-1][1], y - self.trail[-1][2]) > 0.003:
-            self.trail.append((self.d.time, float(x), float(y), self.trunk_pose()[1]))
+        """Whole-body centre-of-mass path (trunk + legs, from MuJoCo), sampled every 20 ms; a
+        point is kept once it is 3 mm from the last (in 3D: the CoM bobs as legs swing)."""
+        x, y, z = self.d.subtree_com[self._trunk]
+        if not self.trail or math.dist((x, y, z), self.trail[-1][1:4]) > 0.003:
+            self.trail.append((self.d.time, float(x), float(y), float(z), self.trunk_pose()[1]))
 
     def reset_trail(self):
         self.trail.clear(); self._trail_drawn = -1
 
     def draw_trail(self, scn, max_segments=1500):
-        """Draw the path as a thin line on the floor (+ a green start dot) into an mjvScene."""
+        """Draw the CoM path as a thin line at the CoM's height (+ a green start dot) into an
+        mjvScene."""
         pts = self.trail
         if len(pts) < 2:
             return
         step = max(1, len(pts) // max_segments)
         pts = pts[::step] + [pts[-1]]
-        z = 0.0015
         def add():
             if scn.ngeom >= scn.maxgeom:
                 return None
@@ -197,7 +198,7 @@ class SimWorld:
         g = add()
         if g is not None:
             mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_SPHERE, np.array([0.007, 0, 0]),
-                                np.array([pts[0][1], pts[0][2], z]), np.eye(3).ravel(),
+                                np.array(pts[0][1:4]), np.eye(3).ravel(),
                                 np.array([0.1, 0.8, 0.2, 1], dtype=np.float32))
         for a, b in zip(pts, pts[1:]):
             g = add()
@@ -205,10 +206,10 @@ class SimWorld:
                 return
             mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_CAPSULE, np.zeros(3), np.zeros(3), np.eye(3).ravel(), self.TRAIL_RGBA)
             mujoco.mjv_connector(g, mujoco.mjtGeom.mjGEOM_CAPSULE, 0.0025,
-                                 np.array([a[1], a[2], z]), np.array([b[1], b[2], z]))
+                                 np.array(a[1:4]), np.array(b[1:4]))
 
     def save_trail_plot(self, path, title=""):
-        """Top-down plot of the path with heading arrows; for a curved path, the best-fit circle."""
+        """Top-down plot of the CoM path with heading arrows; for a curved path, the best-fit circle."""
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
@@ -217,12 +218,12 @@ class SimWorld:
             return None
         x, y = T[:, 1] * 100, T[:, 2] * 100
         fig, ax = plt.subplots(figsize=(6.4, 6.4), dpi=130)
-        ax.plot(x, y, color=self.TRAIL_RGBA[:3], lw=2, label="body centre")
+        ax.plot(x, y, color=self.TRAIL_RGBA[:3], lw=2, label="whole-body CoM")
         ax.plot(x[0], y[0], "o", color=(0.1, 0.7, 0.2), ms=8, label="start")
         ax.plot(x[-1], y[-1], "s", color=(0.2, 0.2, 0.2), ms=7, label="end")
         t = T[:, 0]
         for tk in np.arange(t[0], t[-1], max(1.0, (t[-1] - t[0]) / 12)):        # heading arrows
-            i = int(np.searchsorted(t, tk)); yaw = math.radians(T[i, 3])
+            i = int(np.searchsorted(t, tk)); yaw = math.radians(T[i, 4])
             ax.annotate("", (x[i] + 3 * math.cos(yaw), y[i] + 3 * math.sin(yaw)), (x[i], y[i]),
                         arrowprops=dict(arrowstyle="->", color="0.3", lw=1))
         radius = None

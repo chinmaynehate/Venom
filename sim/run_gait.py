@@ -3,7 +3,7 @@
   .venv/bin/python sim/run_gait.py --gait creep --seconds 20 --video sim/creep.mp4
   .venv/bin/mjpython sim/run_gait.py --gait creep --view      # live 3D viewer (macOS: mjpython)
   .venv/bin/python sim/run_gait.py --gait creep_turn_left --seconds 60 --plot path.png
-The body's path is drawn on the floor (videos and viewer; --no-trail turns it off).
+The whole-body CoM's path is drawn at CoM height (videos and viewer; --no-trail turns it off).
 Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on the spot)
        | creep_turn_left | creep_turn_right (creep forward while turning; --diff sets how sharp)
 """
@@ -21,7 +21,7 @@ def main():
     ap.add_argument("--diff", type=float, help="turn factor 0..1 for creep_turn_* (default: Creep.TURN_FACTOR)")
     ap.add_argument("--plot", help="save a top-down plot of the path (png)")
     ap.add_argument("--overview", action="store_true", help="video / viewer camera high and far back, to see the whole path")
-    ap.add_argument("--no-trail", action="store_true", help="do not draw the path on the floor")
+    ap.add_argument("--no-trail", action="store_true", help="do not draw the CoM path")
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
     a = ap.parse_args()
