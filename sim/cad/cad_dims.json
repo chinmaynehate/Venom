@@ -1,0 +1,45 @@
+{
+  "units": "cm",
+  "frame_plate": {
+    "x": 15.399998969068415,
+    "z": 16.12834979381368,
+    "thickness": 0.30000000000000004
+  },
+  "hip_shaft_holes_xz": [
+    [
+      2.62,
+      2.62
+    ],
+    [
+      2.62,
+      13.51
+    ],
+    [
+      12.78,
+      2.62
+    ],
+    [
+      12.78,
+      13.51
+    ]
+  ],
+  "hip_centre_xz": [
+    7.699999999999999,
+    8.065
+  ],
+  "hip_span": {
+    "x": 10.16,
+    "z": 10.89
+  },
+  "tibia_side_plate": [
+    3.9814574433837207,
+    17.163476370745784,
+    0.30000000000000004
+  ],
+  "end_effector": [
+    4.6,
+    4.544186715950326,
+    1.4000000000000004
+  ],
+  "notes": "hip_span.x/z are plate-local axes; which one is fore-aft is not recoverable from the part file (assumed z)."
+}

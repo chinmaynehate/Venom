@@ -1,0 +1,148 @@
+"""Hardware shim: run the *unmodified* Quadruped.py against MuJoCo.
+
+Seams replaced (nothing under src/ is edited):
+  * board / busio / adafruit_servokit  -> FakeServoKit; `kit.servo[ch].angle = deg` drives a MuJoCo actuator
+  * RPi.GPIO / RTIMU                   -> inert stubs (bump switches read "not pressed")
+  * time.sleep(dt)                     -> advances the physics by dt seconds (and records video frames)
+
+Servo -> joint mapping inverts pwmServo.writeAngle (raw = ik*dir + fixed):
+    ik_angle = (raw - fixed) * dir ;  knee joint = ik_angle - 90   (getInverse adds +90 for the knee servo)
+The dir / fixed values are read from the Leg objects that Quadruped.setParams configured.
+"""
+import sys, types, time as _time, math, contextlib
+import numpy as np
+import mujoco
+import hw_stub, venom_model as vm, servo_spec as sv
+
+
+class StopSim(Exception):
+    """Raised from the patched time.sleep when the requested sim time is up."""
+
+
+class _Servo:
+    def __init__(self, kit, ch): self.kit, self.ch, self._a = kit, ch, None
+    def set_pulse_width_range(self, lo, hi): pass
+    @property
+    def angle(self): return self._a
+    @angle.setter
+    def angle(self, v): self._a = v; FakeServoKit.world._on_write(self.kit, self.ch, v)   # always the *current* world
+
+
+class FakeServoKit:
+    world = None            # set by install()
+    def __init__(self, channels=16, i2c=None, address=0x40, **kw):
+        self.address = address
+        self.servo = [_Servo(self, c) for c in range(channels)]
+
+
+class SimWorld:
+    def __init__(self, record=None, fps=30, size=(960, 540), start_height=0.19, electronics_xy=(0.0, 0.0)):
+        self.m = vm.load(start_height, electronics_xy)
+        self.d = mujoco.MjData(self.m)
+        self.dt = self.m.opt.timestep
+        self.map = {}                    # (kit, ch) -> (actuator idx, dir, fixed, offset_deg)
+        self.servo_speed = sv.NO_LOAD_SPEED      # rad/s slew limit: AX-12A no-load speed
+        self.cmd = np.zeros(self.m.nu)           # commanded targets; d.ctrl follows them at servo_speed
+        self.t_limit = None
+        self.warnings = 0
+        self.max_tilt = 0.0              # peak |roll| or |pitch| in degrees
+        self.log = []                    # (t, x, y, z) trunk samples
+        self._rec = record is not None
+        if self._rec:
+            self.frames, self.fps, self._next_frame = [], fps, 0.0
+            self.renderer = mujoco.Renderer(self.m, size[1], size[0])
+            self.cam = mujoco.MjvCamera()
+            self.cam.distance, self.cam.azimuth, self.cam.elevation = 0.8, 150, -18
+        self._act = {n: mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_ACTUATOR, n)
+                     for n in [f"{j}_{l}" for l in vm.LEG_NAMES for j in ("yaw", "femur", "knee")]}
+
+    # ---- binding: figure out which (kit, channel) is which joint from the live Quadruped ----
+    def bind(self, quad):
+        self.map.clear()
+        for li, leg in enumerate(quad.Legs):
+            for ji, (jn, off) in enumerate((("yaw", 0), ("femur", 0), ("knee", -90))):
+                s = leg.joints[ji]
+                self.map[(s.kit, s.index)] = (self._act[f"{jn}_{vm.LEG_NAMES[li]}"], s.dirVector, s.fixedPoint, off)
+
+    def _on_write(self, kit, ch, raw):
+        ent = self.map.get((kit, ch))
+        if ent is None:
+            self.warnings += 1; return
+        act, direction, fixed, off = ent
+        self.cmd[act] = math.radians((raw - fixed) * direction + off)
+
+    # ---- time ----
+    def snap_to_ctrl(self, height=0.19):
+        """Teleport joints to the commanded pose so the robot starts standing, not collapsing."""
+        for a in range(self.m.nu):
+            jid = self.m.actuator_trnid[a, 0]
+            self.d.qpos[self.m.jnt_qposadr[jid]] = self.cmd[a]
+        self.d.ctrl[:] = self.cmd
+        self.d.qpos[2] = height
+        mujoco.mj_forward(self.m, self.d)
+
+    def advance(self, seconds):
+        n = max(1, int(round(seconds / self.dt)))
+        step = self.servo_speed * self.dt
+        jid = self.m.actuator_trnid[:, 0]
+        dof = self.m.jnt_dofadr[jid]
+        for _ in range(n):
+            lim = sv.torque_limit(self.d.qvel[dof])        # torque-speed curve of the DC motor
+            self.m.actuator_forcerange[:, 0], self.m.actuator_forcerange[:, 1] = -lim, lim
+            self.d.ctrl[:] += np.clip(self.cmd - self.d.ctrl, -step, step)
+            mujoco.mj_step(self.m, self.d)
+            if self._rec and self.d.time >= self._next_frame:
+                self._frame(); self._next_frame += 1.0 / self.fps
+        self.log.append((self.d.time, *self.d.qpos[:3]))
+        _, _, r, p = self.trunk_pose()
+        self.max_tilt = max(self.max_tilt, abs(r), abs(p))
+        if self.t_limit is not None and self.d.time >= self.t_limit:
+            raise StopSim()
+
+    def _frame(self):
+        self.cam.lookat[:] = 0.9 * self.cam.lookat + 0.1 * np.array([*self.d.qpos[:2], 0.06])
+        self.renderer.update_scene(self.d, self.cam)
+        self.frames.append(self.renderer.render().copy())
+
+    def save_video(self, path):
+        import imageio
+        imageio.mimsave(path, self.frames, fps=self.fps, macro_block_size=1)
+
+    # ---- state ----
+    def trunk_pose(self):
+        w, x, y, z = self.d.qpos[3:7]
+        yaw = math.degrees(math.atan2(2*(w*z+x*y), 1-2*(y*y+z*z)))
+        roll = math.degrees(math.atan2(2*(w*x+y*z), 1-2*(x*x+y*y)))
+        pitch = math.degrees(math.asin(max(-1, min(1, 2*(w*y-z*x)))))
+        return self.d.qpos[:3].copy(), yaw, roll, pitch
+
+
+@contextlib.contextmanager
+def install(world):
+    """Put the fake hardware modules in place and route time.sleep into the sim."""
+    FakeServoKit.world = world
+    fakes = {n: types.ModuleType(n) for n in ("board", "busio", "adafruit_servokit", "RPi", "RPi.GPIO", "RTIMU")}
+    fakes["board"].SCL_1 = fakes["board"].SDA_1 = 0
+    fakes["busio"].I2C = lambda *a, **k: None
+    fakes["adafruit_servokit"].ServoKit = FakeServoKit
+    g = fakes["RPi.GPIO"]
+    g.IN, g.OUT, g.HIGH, g.LOW, g.BCM = 1, 0, 1, 0, 11
+    g.setup = g.setmode = g.cleanup = lambda *a, **k: None
+    g.input = lambda pin: 1                      # HIGH == not pressed (see JGpio.readInput)
+    fakes["RPi"].GPIO = g
+    saved = {n: sys.modules.get(n) for n in fakes}
+    sys.modules.update(fakes)
+    hw_stub_paths = hw_stub.SRC
+    import os
+    for p in (os.path.join(hw_stub_paths, "Core"), hw_stub_paths):
+        p = os.path.abspath(p)
+        if p not in sys.path: sys.path.insert(0, p)
+    real_sleep = _time.sleep
+    _time.sleep = lambda s: world.advance(s)
+    try:
+        yield
+    finally:
+        _time.sleep = real_sleep
+        for n, mod in saved.items():
+            if mod is None: sys.modules.pop(n, None)
+            else: sys.modules[n] = mod

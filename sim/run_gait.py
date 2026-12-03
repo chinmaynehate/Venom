@@ -1,0 +1,51 @@
+"""Run one of Venom's own gaits (unmodified Quadruped.py) in MuJoCo.
+
+  .venv/bin/python sim/run_gait.py --gait creep --seconds 20 --video sim/creep.mp4
+Gaits: creep | trot | trot_back
+"""
+import argparse, io, contextlib, math, sys, os
+sys.path.insert(0, os.path.dirname(__file__))
+import hw_sim
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--gait", default="creep", choices=["creep", "trot", "trot_back"])
+    ap.add_argument("--seconds", type=float, default=15.0)
+    ap.add_argument("--video")
+    ap.add_argument("--settle", type=float, default=1.0)
+    a = ap.parse_args()
+
+    world = hw_sim.SimWorld(record=a.video)
+    with hw_sim.install(world):
+        with contextlib.redirect_stdout(io.StringIO()):          # silence "Connecting to the I2C Bus..."
+            import constants as k
+            from Quadruped import Quadruped
+        mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK}[a.gait]
+        venom = Quadruped(k.servoId)
+        venom.setParams(k.dirVector, k.FixedPoints)
+        world.bind(venom)
+        venom.go2CreepStartPosition()
+        world.snap_to_ctrl()
+        world.advance(a.settle)
+        p0, *_ = world.trunk_pose()
+        t0 = world.d.time
+        world.max_tilt = 0.0
+        world.t_limit = t0 + a.seconds
+        try:
+            while True:
+                venom.walkOnce(mode)                             # same gait code as on the robot
+        except hw_sim.StopSim:
+            pass
+    p1, yaw, roll, pitch = world.trunk_pose()
+    dx, dy = (p1 - p0)[:2]
+    dist = math.hypot(dx, dy)
+    print(f"gait={a.gait} sim_time={world.d.time - t0:.1f}s unmapped_servo_writes={world.warnings}")
+    print(f"moved dx={dx*100:+.1f} cm dy={dy*100:+.1f} cm (|d|={dist*100:.1f} cm, {dist*100/a.seconds:.2f} cm/s) "
+          f"final height={p1[2]*100:.1f} cm yaw={yaw:.1f}\npeak tilt={world.max_tilt:.1f} deg (roll/pitch), final roll={roll:.1f} pitch={pitch:.1f}")
+    if a.video:
+        world.save_video(a.video); print("video:", a.video, f"({len(world.frames)} frames)")
+
+
+if __name__ == "__main__":
+    main()
