@@ -164,10 +164,10 @@ class GameWindow:
         h = self.glfw.get_window_size(win)[1]
         act = (mujoco.mjtMouse.mjMOUSE_ROTATE_V if button == self.glfw.MOUSE_BUTTON_LEFT
                else mujoco.mjtMouse.mjMOUSE_MOVE_V)
-        mujoco.mjv_moveCamera(self.world.m, act, (x - x0) / h, (y - y0) / h, self.scn, self.cam)
+        mujoco.mjv_moveCamera(self.world.m, act, (x - x0) / h, (y - y0) / h, self.cam)
 
     def _on_scroll(self, win, dx, dy):
-        mujoco.mjv_moveCamera(self.world.m, mujoco.mjtMouse.mjMOUSE_ZOOM, 0, -0.05 * dy, self.scn, self.cam)
+        mujoco.mjv_moveCamera(self.world.m, mujoco.mjtMouse.mjMOUSE_ZOOM, 0, -0.05 * dy, self.cam)
 
     # -- drawing --
     def render(self):
