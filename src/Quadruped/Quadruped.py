@@ -332,6 +332,54 @@ class Quadruped:
         self.creep.currentYa, self.creep.currentYb, self.creep.currentYc, self.creep.currentYd = \
             [self.spotRotateLegY(n,self.spotRotateTheta[n],direction) for n in (A,B,C,D)]
 
+    def CreepTurn(self,diffFactor):
+        # Creep forward while turning: diffFactor in (0, 1] turns right, [-1, 0) turns left
+        # (same sign convention as Creep/Trot).  The legs on the inside of the turn take a
+        # shorter stride, (1-|diffFactor|) of the full one.  |diffFactor| is capped at
+        # Creep.MAX_TURN_FACTOR: sharper than that the CoM leaves the support (sim/); turn on the
+        # spot with SpotRotate instead.  Creep(diffFactor) shortens A,D against B,C - the front pair
+        # against the rear pair - which does not steer; here the split is by side: A,B left,
+        # C,D right.  Same swing order, pauses and body shifts as Creep(); each foot's range
+        # is the creep's own range shrunk about its middle, so the stance stays creep-like.
+        inner = 1.0-min(abs(diffFactor),self.creep.MAX_TURN_FACTOR)
+        scale = {A:inner, B:inner, C:1.0, D:1.0} if diffFactor<0 else {A:1.0, B:1.0, C:inner, D:inner}
+        mean = self.creep.Y_MEAN
+        def rng(n):
+            # (from_y, to_y) of leg n's swing; A,D step over [Y_MIN, Y_MAX], B,C over its mirror
+            lo = mean-scale[n]*(mean-self.creep.Y_MIN)
+            hi = mean+scale[n]*(self.creep.Y_MAX-mean)
+            return (lo,hi) if n in (A,D) else (-hi,-lo)
+        def shiftAll():
+            shift = self.creep.totalShiftSize
+            self.creep.currentYa -= shift*scale[A]
+            self.creep.currentYb -= shift*scale[B]
+            self.creep.currentYc -= shift*scale[C]
+            self.creep.currentYd -= shift*scale[D]
+            self.Legs[A].setLegPos(self.creep.DEFAULT_X,self.creep.currentYa,self.Legs[A].z)
+            self.Legs[B].setLegPos(self.creep.DEFAULT_X,self.creep.currentYb,self.Legs[B].z)
+            self.Legs[C].setLegPos(self.creep.DEFAULT_X,self.creep.currentYc,self.Legs[C].z)
+            self.Legs[D].setLegPos(self.creep.DEFAULT_X,self.creep.currentYd,self.Legs[D].z)
+
+        # Step leg A forward, shift the body
+        self.Legs[A].StepInY(self.creep.currentYa,rng(A)[1])
+        self.creep.currentYa = rng(A)[1]
+        time.sleep(0.1)
+        shiftAll()
+        time.sleep(0.1)
+        # Step legs C and D forward, shift the body
+        self.Legs[C].StepInY(self.creep.currentYc,rng(C)[1])
+        self.creep.currentYc = rng(C)[1]
+        time.sleep(0.1)
+        self.Legs[D].StepInY(self.creep.currentYd,rng(D)[1])
+        self.creep.currentYd = rng(D)[1]
+        time.sleep(0.1)
+        shiftAll()
+        time.sleep(0.1)     # let the body shift over A,C,D before B lifts (else it tips toward B)
+        # Step leg B forward
+        self.Legs[B].StepInY(self.creep.currentYb,rng(B)[1])
+        self.creep.currentYb = rng(B)[1]
+        time.sleep(0.1)
+
     def walk(self,Mode,diffFactor=None):
         self.go2CreepStartPosition()
         # input("Press Enter")
@@ -344,6 +392,10 @@ class Quadruped:
                 self.Trot(diffFactor,direction=-1)
             elif Mode == CREEP_DYN:
                 self.Creep_w_bump(diffFactor)
+            elif Mode == CREEP_TURN_LEFT:
+                self.CreepTurn(-self.creep.TURN_FACTOR if diffFactor is None else -abs(diffFactor))
+            elif Mode == CREEP_TURN_RIGHT:
+                self.CreepTurn(self.creep.TURN_FACTOR if diffFactor is None else abs(diffFactor))
             elif Mode == SPOT_ROTATE_LEFT:
                 self.SpotRotate(1)
             elif Mode == SPOT_ROTATE_RIGHT:
@@ -361,6 +413,10 @@ class Quadruped:
             self.Trot(diffFactor,direction=-1)
         elif Mode == CREEP_DYN:
             self.Creep_w_bump(diffFactor)
+        elif Mode == CREEP_TURN_LEFT:
+            self.CreepTurn(-self.creep.TURN_FACTOR if diffFactor is None else -abs(diffFactor))
+        elif Mode == CREEP_TURN_RIGHT:
+            self.CreepTurn(self.creep.TURN_FACTOR if diffFactor is None else abs(diffFactor))
         elif Mode == SPOT_ROTATE_LEFT:
             self.SpotRotate(1)
         elif Mode == SPOT_ROTATE_RIGHT:

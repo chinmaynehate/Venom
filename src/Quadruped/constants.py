@@ -10,6 +10,8 @@ class Creep:
         self.Y_MEAN = (self.Y_MIN+self.Y_MAX)/2  
         self.Z_STEP_UP_HEIGHT = -12
         self.totalShiftSize = (self.Y_MAX-self.Y_MIN)/2
+        self.TURN_FACTOR = 0.5  # CREEP_TURN_LEFT/RIGHT: inner legs take (1-0.5) of the stride
+        self.MAX_TURN_FACTOR = 0.6  # sharper creep turns tip over in sim (0.75: CoM out 1.5% of the time)
         self.stanceIncrements = 1.0
         # Delays
         self.shiftAllInterDelay = 0.01
@@ -108,3 +110,5 @@ TROT_BACK=2
 CREEP_DYN=3
 SPOT_ROTATE_LEFT=4     # spot rotate: turn on the spot (Quadruped.SpotRotate), counter-clockwise seen from above
 SPOT_ROTATE_RIGHT=5    # spot rotate, clockwise
+CREEP_TURN_LEFT=6    # creep forward while turning left  (Quadruped.CreepTurn)
+CREEP_TURN_RIGHT=7   # creep forward while turning right

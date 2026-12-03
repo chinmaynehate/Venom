@@ -3,6 +3,7 @@
   .venv/bin/python sim/run_gait.py --gait creep --seconds 20 --video sim/creep.mp4
   .venv/bin/mjpython sim/run_gait.py --gait creep --view      # live 3D viewer (macOS: mjpython)
 Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on the spot)
+       | creep_turn_left | creep_turn_right (creep forward while turning; --diff sets how sharp)
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -11,9 +12,11 @@ import hw_sim
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gait", default="creep", choices=["creep", "trot", "trot_back", "spot_rotate_left", "spot_rotate_right"])
+    ap.add_argument("--gait", default="creep", choices=["creep", "trot", "trot_back", "spot_rotate_left", "spot_rotate_right",
+                                         "creep_turn_left", "creep_turn_right"])
     ap.add_argument("--seconds", type=float, default=15.0)
     ap.add_argument("--video")
+    ap.add_argument("--diff", type=float, help="turn factor 0..1 for creep_turn_* (default: Creep.TURN_FACTOR)")
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
     a = ap.parse_args()
@@ -31,7 +34,8 @@ def main():
             import constants as k
             from Quadruped import Quadruped
         mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
-                "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT}[a.gait]
+                "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
+                "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT}[a.gait]
         venom = Quadruped(k.servoId)
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
@@ -46,7 +50,7 @@ def main():
         world.t_limit = t0 + a.seconds
         try:
             while True:
-                venom.walkOnce(mode)                             # same gait code as on the robot
+                venom.walkOnce(mode, diffFactor=a.diff)          # same gait code as on the robot
         except hw_sim.StopSim:
             pass
     p1, yaw, roll, pitch = world.trunk_pose()
