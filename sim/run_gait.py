@@ -8,6 +8,7 @@ Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on 
        | creep_turn_left | creep_turn_right (creep forward while turning; --diff sets how sharp)
        | creep_dyn (creep with IMU touch-down feedback: Creep_w_bump)
   .venv/bin/python sim/run_gait.py --gait creep_dyn --slope 10 --seconds 120   # ramp ahead
+  .venv/bin/mjpython sim/run_gait.py --gait creep --slope 10 --on-slope --view  # start on the ramp
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -27,10 +28,19 @@ def main():
     ap.add_argument("--slope", type=float, help="put a ramp of this many degrees ahead of the robot")
     ap.add_argument("--slope-start", type=float, default=0.35, help="ramp foot, metres ahead of the start")
     ap.add_argument("--slope-length", type=float, default=1.0, help="ramp length along the incline, metres")
+    ap.add_argument("--on-slope", action="store_true", help="start already on the ramp, tilted with it")
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
     a = ap.parse_args()
 
+    start_z, start_pitch = 0.19, 0.0
+    if a.slope and a.on_slope:
+        # ramp foot 30 cm behind the start (clear of the hind feet), so the robot starts on the
+        # incline, tilted with it; the climbing length ahead stays --slope-length
+        a.slope_start = -0.30
+        a.slope_length += 0.30 / math.cos(math.radians(a.slope))
+        start_z += 0.30 * math.tan(math.radians(a.slope))
+        start_pitch = a.slope
     terrain = ("ramp", a.slope, a.slope_start, a.slope_length) if a.slope else None
     world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     world.show_trail = not a.no_trail
@@ -44,7 +54,7 @@ def main():
         world.viewer.cam.distance, world.viewer.cam.azimuth, world.viewer.cam.elevation = 0.7, 150, -18
         if a.overview:
             world.viewer.cam.distance, world.viewer.cam.elevation = 1.5, -55
-        world.viewer.cam.lookat[:] = [0, 0, 0.1]
+        world.viewer.cam.lookat[:] = [0, 0, start_z - 0.09]
         if "--seconds" not in sys.argv:
             a.seconds = 1e9                                   # run until the window is closed
     with hw_sim.install(world):
@@ -59,7 +69,7 @@ def main():
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
         venom.go2CreepStartPosition()
-        world.snap_to_ctrl()
+        world.snap_to_ctrl(start_z, start_pitch)
         world.advance(a.settle)
         p0, yaw0, *_ = world.trunk_pose()
         t0 = world.d.time

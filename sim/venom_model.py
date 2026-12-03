@@ -101,6 +101,12 @@ FOOT_SOLREF, FOOT_SOLIMP = "0.01 1", "0.8 0.95 0.004"
 # Foot contacts are reported from 2 mm away (margin) but only push once touching (gap = margin):
 # physics is unchanged, and hw_sim can count a foot as "down" on any surface (floor or ramp).
 C_BALLOON = ".98 .82 .1 1"           # yellow, as on the robot
+# Friction solver.  MuJoCo's default (pyramidal cone, impratio 1) makes friction soft: a foot
+# under a steady sideways load creeps slowly even far below its friction limit (on a 10 deg ramp
+# the feet slid ~43 cm downhill per minute, with mu = 1.5 against the 0.18 the slope needs).
+# An elliptic cone with a high impratio makes friction stiff, and the noslip pass removes what
+# creep is left, so planted feet stay put unless the friction limit is really exceeded.
+CONTACT_OPTIONS = 'cone="elliptic" impratio="10" noslip_iterations="5"'
 # AX-12A: the horn axis sits ~12 mm from one end of the 50 mm body (so two servos bolted back to
 # back put their horns 76 mm apart: the code's 7.6 cm femur), and the body centre is 13 mm from
 # the axis along its long side.  The horn axis is along the 32 mm side.
@@ -211,9 +217,9 @@ def _terrain_xml(terrain):
     top = length * np.sin(a); x1 = x0 + length * np.cos(a)
     attrs = 'friction="1 .005 .0001" contype="1" conaffinity="1" material="ramp"'
     return (f'\n    <geom name="ramp" type="box" pos="{c[0]:.5f} 0 {c[2]:.5f}" euler="0 {-deg} 0" '
-            f'size="{length/2} 0.8 {th}" {attrs}/>'
+            f'size="{length/2} 3 {th}" {attrs}/>'
             f'\n    <geom name="ramp_top" type="box" pos="{x1 + 0.5:.5f} 0 {top - th:.5f}" '
-            f'size="0.5 0.8 {th}" {attrs}/>')
+            f'size="0.5 3 {th}" {attrs}/>')
 
 
 def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None):
@@ -229,7 +235,7 @@ def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None):
     cs, bs = CONTROLLER["size"], BATTERY["size"]
     return f"""<mujoco model="venom">
   <compiler meshdir="{ASSETS}"/>
-  <option timestep="0.002" gravity="0 0 -9.81"/>
+  <option timestep="0.002" gravity="0 0 -9.81" {CONTACT_OPTIONS}/>
   <visual>
     <global offwidth="1920" offheight="1080"/>
     <quality shadowsize="4096" offsamples="8"/>

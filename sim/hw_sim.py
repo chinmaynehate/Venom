@@ -89,13 +89,16 @@ class SimWorld:
         self.cmd[act] = math.radians((raw - fixed) * direction + off)
 
     # ---- time ----
-    def snap_to_ctrl(self, height=0.19):
-        """Teleport joints to the commanded pose so the robot starts standing, not collapsing."""
+    def snap_to_ctrl(self, height=0.19, pitch_deg=0.0):
+        """Teleport joints to the commanded pose so the robot starts standing, not collapsing.
+        pitch_deg > 0 tilts the trunk nose-up (to start on an upward ramp along +x)."""
         for a in range(self.m.nu):
             jid = self.m.actuator_trnid[a, 0]
             self.d.qpos[self.m.jnt_qposadr[jid]] = self.cmd[a]
         self.d.ctrl[:] = self.cmd
         self.d.qpos[2] = height
+        h = -math.radians(pitch_deg) / 2                  # rotation about +y by -pitch: nose up
+        self.d.qpos[3:7] = [math.cos(h), 0, math.sin(h), 0]
         mujoco.mj_forward(self.m, self.d)
 
     def advance(self, seconds):
