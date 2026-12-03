@@ -14,6 +14,8 @@ import numpy as np
 import mujoco
 import hw_stub, venom_model as vm, servo_spec as sv
 
+_REAL_SLEEP, _CLOCK = _time.sleep, _time.perf_counter     # before install() patches time.sleep
+
 
 class StopSim(Exception):
     """Raised from the patched time.sleep when the requested sim time is up."""
@@ -49,6 +51,8 @@ class SimWorld:
         self.log = []                    # (t, x, y, z) trunk samples
         self.support_margins = []        # (feet down, CoM margin inside support polygon in m | None)
         self._substep = 0
+        self.viewer = None               # mujoco.viewer handle: advance() then runs in real time
+        self._wall0 = None
         self._trunk = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_BODY, "trunk")
         self._foot_geoms = [mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_GEOM, f"foot_{n}")
                             for n in vm.LEG_NAMES]
@@ -101,11 +105,25 @@ class SimWorld:
                 self._track_support()
             if self._rec and self.d.time >= self._next_frame:
                 self._frame(); self._next_frame += 1.0 / self.fps
+            if self.viewer is not None and self._substep % 8 == 0:
+                self._sync_viewer()
         self.log.append((self.d.time, *self.d.qpos[:3]))
         _, _, r, p = self.trunk_pose()
         self.max_tilt = max(self.max_tilt, abs(r), abs(p))
         if self.t_limit is not None and self.d.time >= self.t_limit:
             raise StopSim()
+
+    def _sync_viewer(self):
+        """Show the current state in the live viewer and hold the sim to wall-clock speed."""
+        if not self.viewer.is_running():
+            raise StopSim()
+        self.viewer.cam.lookat[:2] = 0.95 * self.viewer.cam.lookat[:2] + 0.05 * self.d.qpos[:2]
+        self.viewer.sync()
+        if self._wall0 is None:
+            self._wall0 = _CLOCK() - self.d.time
+        ahead = self.d.time - (_CLOCK() - self._wall0)
+        if ahead > 0:
+            _REAL_SLEEP(ahead)
 
     def _track_support(self):
         """Static-stability sample: the feet on the floor and how far the whole-body CoM (ground

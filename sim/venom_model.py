@@ -11,8 +11,9 @@ A=front-left, B=rear-left, C=rear-right, D=front-right.
 
 Sources: sim/cad/cad_dims.json (extracted from CAD Files/*.f3d by cad/extract_dims.py):
   * frame plates 15.4 x 16.13 cm, 3 mm thick; the four 8 mm hip-shaft holes sit at the plate
-    corners -> hip rectangle 10.16 x 10.89 cm about the plate centre.  (Which plate axis is
-    fore-aft cannot be read from the part file: 10.89 cm is assumed fore-aft.)
+    corners -> hip rectangle 10.16 x 10.89 cm about the plate centre.  The wide side is the
+    front (confirmed by the team): the 16.13 cm plate edge / 10.89 cm hip spacing run left-right,
+    15.4 cm / 10.16 cm front-to-back.
   * link lengths and hip drop come from the code's linkLength = [5.5, 0, 7.6, 16.3] cm.
   * servo mass/size/torque: servo_spec.py (Dynamixel AX-12A).
 Photos of the real robot (Robotis Bioloid parts: AX-12A servos, CM-530 controller, F-frame
@@ -59,13 +60,13 @@ L_HIP_DROP, L_FEMUR, L_TIBIA = 0.055, 0.076, 0.163
 # know about it, so on the real robot every foot lands R1 further out than commanded.
 R1 = 0.03                    # m - photo estimate
 LEG_NAMES = ["A", "B", "C", "D"]
-HIP_X = _DIMS["hip_span"]["z"] / 2 * CM          # fore-aft half-spacing (assumed plate z)
-HIP_Y = _DIMS["hip_span"]["x"] / 2 * CM          # lateral half-spacing
+HIP_X = _DIMS["hip_span"]["x"] / 2 * CM          # fore-aft half-spacing (plate x, 10.16 cm)
+HIP_Y = _DIMS["hip_span"]["z"] / 2 * CM          # lateral half-spacing (plate z, the wide side)
 LEG_MOUNT = {                                    # (hip x, hip y, leg-frame yaw deg)
     "A": (+HIP_X, +HIP_Y, +45), "B": (-HIP_X, +HIP_Y, +135),     # front-left, rear-left
     "C": (-HIP_X, -HIP_Y, -135), "D": (+HIP_X, -HIP_Y, -45),     # rear-right, front-right
 }
-PLATE = (_DIMS["frame_plate"]["z"] * CM, _DIMS["frame_plate"]["x"] * CM, _DIMS["frame_plate"]["thickness"] * CM)
+PLATE = (_DIMS["frame_plate"]["x"] * CM, _DIMS["frame_plate"]["z"] * CM, _DIMS["frame_plate"]["thickness"] * CM)
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 _PARTS = json.load(open(os.path.join(ASSETS, "parts.json")))     # cad/export_meshes.py
 PART_MASS = {k: v["mass_kg"] for k, v in _PARTS.items()}        # CAD volume x density

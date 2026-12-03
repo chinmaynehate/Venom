@@ -1,6 +1,7 @@
 """Run one of Venom's own gaits (unmodified Quadruped.py) in MuJoCo.
 
   .venv/bin/python sim/run_gait.py --gait creep --seconds 20 --video sim/creep.mp4
+  .venv/bin/mjpython sim/run_gait.py --gait creep --view      # live 3D viewer (macOS: mjpython)
 Gaits: creep | trot | trot_back
 """
 import argparse, io, contextlib, math, sys, os
@@ -14,9 +15,17 @@ def main():
     ap.add_argument("--seconds", type=float, default=15.0)
     ap.add_argument("--video")
     ap.add_argument("--settle", type=float, default=1.0)
+    ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
     a = ap.parse_args()
 
     world = hw_sim.SimWorld(record=a.video)
+    if a.view:
+        import mujoco.viewer
+        world.viewer = mujoco.viewer.launch_passive(world.m, world.d)
+        world.viewer.cam.distance, world.viewer.cam.azimuth, world.viewer.cam.elevation = 0.7, 150, -18
+        world.viewer.cam.lookat[:] = [0, 0, 0.1]
+        if "--seconds" not in sys.argv:
+            a.seconds = 1e9                                   # run until the window is closed
     with hw_sim.install(world):
         with contextlib.redirect_stdout(io.StringIO()):          # silence "Connecting to the I2C Bus..."
             import constants as k
@@ -42,7 +51,7 @@ def main():
     dx, dy = (p1 - p0)[:2]
     dist = math.hypot(dx, dy)
     print(f"gait={a.gait} sim_time={world.d.time - t0:.1f}s unmapped_servo_writes={world.warnings}")
-    print(f"moved dx={dx*100:+.1f} cm dy={dy*100:+.1f} cm (|d|={dist*100:.1f} cm, {dist*100/a.seconds:.2f} cm/s) "
+    print(f"moved dx={dx*100:+.1f} cm dy={dy*100:+.1f} cm (|d|={dist*100:.1f} cm, {dist*100/max(world.d.time - t0, 1e-9):.2f} cm/s) "
           f"final height={p1[2]*100:.1f} cm yaw={yaw:.1f}\npeak tilt={world.max_tilt:.1f} deg (roll/pitch), final roll={roll:.1f} pitch={pitch:.1f}")
     sm = world.support_margins
     if sm:
@@ -51,6 +60,8 @@ def main():
         on = np.array([m for _, m in sm if m is not None]) * 100
         print(f"static stability: CoM outside support / <3 feet down {tip:.1f}% of the time; "
               f"min margin with >=3 feet down {on.min():+.2f} cm")
+    if world.viewer is not None:
+        world.viewer.close()
     if a.video:
         world.save_video(a.video); print("video:", a.video, f"({len(world.frames)} frames)")
 

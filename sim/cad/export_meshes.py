@@ -3,7 +3,8 @@ plus sim/assets/parts.json with each part's volume and mass (volume x material d
 
 Frames:
   frame_top / frame_base / frame_floor : trunk frame, plate centre at the origin, x forward
-      (plate z), y left (plate x), plate bottom at z = 0.
+      (plate x, 15.4 cm), y left (plate z, 16.13 cm: the wide side is the front), plate bottom
+      at z = 0.
   tibia_plate : knee axis (the 8 mm horn hole) at the origin, the leg running along +x towards
       the foot, plate faces normal to y, plate centred on y = 0.
   end_effector : foot clamp, convex hull (the part is not a simple extrusion), its long axis on
@@ -33,17 +34,22 @@ def _fix(m):
     return m
 
 
-def _plate_shape(name, normal=1, uv=(2, 0), centre=True):
+def _plate_shape(name, normal=1, uv=(0, 2), centre=True):
     """Outline (+holes) of a flat CAD part as a shapely polygon (metres).  normal = CAD axis of
-    the plate thickness, uv = CAD axes mapped to the 2D x, y.  Frame plates: x forward = plate z,
-    y = plate x, centred on the plate.  Returns (shape, thickness)."""
+    the plate thickness, uv = CAD axes mapped to the 2D x, y.  Frame plates: x forward = plate x,
+    y = plate z, centred on the plate.  Returns (shape, thickness)."""
     from shapely.geometry import Polygon
     from shapely.affinity import translate
     blob = bm.main_blob(os.path.join(CAD, name + ".f3d"))
     uv = list(uv)
     faces = [f for f in bm.planar_faces(blob) if abs(abs(f[1][normal]) / np.linalg.norm(f[1]) - 1) < 1e-6]
     offs = [f[0][normal] for f in faces]
-    cap = max(faces, key=lambda f: max(Polygon(l[:, uv]).area for l in f[2] if len(l) > 2))
+    # largest cap face; among equal ones prefer a face whose loops are all clean (some caps carry a
+    # self-crossing copy of a cutout, and repairing that is orientation-dependent)
+    def rank(f):
+        ps = [Polygon(l[:, uv]) for l in f[2] if len(l) > 2]
+        return (round(max(p.area for p in ps), 3), all(p.is_valid for p in ps))
+    cap = max(faces, key=rank)
     polys = sorted((Polygon(l[:, uv] * 0.01) for l in cap[2] if len(l) > 2), key=lambda g: -g.area)
     polys = [g if g.is_valid else g.buffer(0) for g in polys]
     shape = polys[0]
@@ -75,7 +81,7 @@ def plate(name, x_cut):
 
 def _hips():
     d = json.load(open(os.path.join(HERE, "cad_dims.json")))["hip_span"]
-    return d["z"] / 2 * 0.01, d["x"] / 2 * 0.01
+    return d["x"] / 2 * 0.01, d["z"] / 2 * 0.01        # (fore-aft, lateral)
 
 
 def tibia_plate():
