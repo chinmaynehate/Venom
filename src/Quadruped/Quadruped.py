@@ -27,6 +27,7 @@ class Quadruped:
         self.creep = Creep()
         self.trot = Trot()
         self.spotRotate = SpotRotate()
+        self.creepSide = CreepSide()
 
     def setID(self,ID):
         for i in range(0,4):
@@ -380,6 +381,36 @@ class Quadruped:
         self.creep.currentYb = rng(B)[1]
         time.sleep(0.1)
 
+    def CreepSide(self,direction=1):
+        # Sideways creep (crab walk): direction +1 = left, -1 = right; the heading does not change.
+        # Each leg's y axis is tangential (45 deg to the body), so a foot moving along its y also
+        # moves sideways.  For the body to go left every foot pushes right: A and C push towards
+        # +y, B and D towards -y (sign[n] below; flipped for right).  Same scheme as SpotRotate:
+        # one leg at a time steps to the front of its range, then all four feet push back a
+        # quarter stride.  Swing order is the crawl order seen facing the way it walks (rear,
+        # front on one side, then rear, front on the other), starting with the leg furthest
+        # behind, so it can start from wherever the feet are (creep stance, a spot rotate, ...).
+        sign = {A:-direction, B:direction, C:-direction, D:direction}
+        cycle = [C,B,D,A] if direction>0 else [A,D,B,C]
+        y = {A:self.creep.currentYa, B:self.creep.currentYb, C:self.creep.currentYc, D:self.creep.currentYd}
+        p = {n:sign[n]*y[n] for n in (A,B,C,D)}          # progress along the walk; the push lowers it
+        k = cycle.index(min(cycle, key=lambda n:p[n]))
+        quarter = (self.creepSide.Y_MAX-self.creepSide.Y_MIN)/4
+        for n in cycle[k:]+cycle[:k]:
+            # Step the leg to the front of its range
+            self.Legs[n].StepInY(sign[n]*p[n], sign[n]*self.creepSide.Y_MAX)
+            p[n] = self.creepSide.Y_MAX
+            time.sleep(0.1)
+            # All four feet push back a quarter stride: the body moves sideways
+            for m in (A,B,C,D):
+                p[m] -= quarter
+                self.Legs[m].setLegPos(self.creep.DEFAULT_X, sign[m]*p[m], self.Legs[m].z)
+            time.sleep(0.1)
+        # Keep the creep's record of the feet current (the other gaits start from it)
+        self.creep.currentYa, self.creep.currentYb, self.creep.currentYc, self.creep.currentYd = \
+            [sign[n]*p[n] for n in (A,B,C,D)]
+        self.spotRotateDirection = None
+
     def walk(self,Mode,diffFactor=None):
         self.go2CreepStartPosition()
         # input("Press Enter")
@@ -400,6 +431,10 @@ class Quadruped:
                 self.SpotRotate(1)
             elif Mode == SPOT_ROTATE_RIGHT:
                 self.SpotRotate(-1)
+            elif Mode == CREEP_SIDE_LEFT:
+                self.CreepSide(1)
+            elif Mode == CREEP_SIDE_RIGHT:
+                self.CreepSide(-1)
             else:
                 print("Walking Mode is Not Specified")
                 quit()
@@ -421,6 +456,10 @@ class Quadruped:
             self.SpotRotate(1)
         elif Mode == SPOT_ROTATE_RIGHT:
             self.SpotRotate(-1)
+        elif Mode == CREEP_SIDE_LEFT:
+            self.CreepSide(1)
+        elif Mode == CREEP_SIDE_RIGHT:
+            self.CreepSide(-1)
         else:
             print("Walking Mode is Not Specified")
 

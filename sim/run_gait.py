@@ -7,6 +7,8 @@ The whole-body CoM's path is drawn at CoM height (videos and viewer; --no-trail 
 Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on the spot)
        | creep_turn_left | creep_turn_right (creep forward while turning; --diff sets how sharp)
        | creep_dyn (creep with IMU touch-down feedback: Creep_w_bump)
+       | side_left | side_right (sideways creep: CreepSide)
+  Keyboard driving: sim/teleop.py
   .venv/bin/python sim/run_gait.py --gait creep_dyn --slope 10 --seconds 120   # ramp ahead
   .venv/bin/mjpython sim/run_gait.py --gait creep --slope 10 --on-slope --view  # start on the ramp
 """
@@ -18,7 +20,7 @@ import hw_sim
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gait", default="creep", choices=["creep", "trot", "trot_back", "spot_rotate_left", "spot_rotate_right",
-                                         "creep_turn_left", "creep_turn_right", "creep_dyn"])
+                                         "creep_turn_left", "creep_turn_right", "creep_dyn", "side_left", "side_right"])
     ap.add_argument("--seconds", type=float, default=15.0)
     ap.add_argument("--video")
     ap.add_argument("--diff", type=float, help="turn factor 0..1 for creep_turn_* (default: Creep.TURN_FACTOR)")
@@ -31,6 +33,7 @@ def main():
     ap.add_argument("--on-slope", action="store_true", help="start already on the ramp, tilted with it")
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
+    ap.add_argument("--speed", type=float, default=1.0, help="viewer: sim seconds per real second (e.g. 4)")
     a = ap.parse_args()
 
     start_z, start_pitch = 0.19, 0.0
@@ -51,6 +54,7 @@ def main():
     if a.view:
         import mujoco.viewer
         world.viewer = mujoco.viewer.launch_passive(world.m, world.d)
+        world.time_scale = a.speed
         world.viewer.cam.distance, world.viewer.cam.azimuth, world.viewer.cam.elevation = 0.7, 150, -18
         if a.overview:
             world.viewer.cam.distance, world.viewer.cam.elevation = 1.5, -55
@@ -64,7 +68,8 @@ def main():
         mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
                 "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
                 "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
-                "creep_dyn": k.CREEP_DYN}[a.gait]
+                "creep_dyn": k.CREEP_DYN,
+                "side_left": k.CREEP_SIDE_LEFT, "side_right": k.CREEP_SIDE_RIGHT}[a.gait]
         venom = Quadruped(k.servoId)
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)

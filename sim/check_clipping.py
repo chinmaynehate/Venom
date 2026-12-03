@@ -40,7 +40,8 @@ def record(gait, seconds, every):
         world.t_limit = world.d.time + seconds
         mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
                 "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
-                "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT}[gait]
+                "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
+                "side_left": k.CREEP_SIDE_LEFT, "side_right": k.CREEP_SIDE_RIGHT}[gait]
         try:
             while True:
                 venom.walkOnce(mode)
@@ -101,7 +102,7 @@ def check(m, samples, tol_mm3=1.0):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gait", nargs="*", default=["creep", "trot", "trot_back", "spot_rotate_left", "spot_rotate_right",
-                                         "creep_turn_left", "creep_turn_right"])
+                                         "creep_turn_left", "creep_turn_right", "side_left", "side_right"])
     ap.add_argument("--seconds", type=float, default=8.0)
     ap.add_argument("--every", type=float, default=0.05)
     ap.add_argument("--tol", type=float, default=1.0, help="mm^3 of overlap that counts as clipping")

@@ -60,8 +60,9 @@ class SimWorld:
         self.support_margins = []        # (feet down, CoM margin inside support polygon in m | None)
         self._substep = 0
         self.viewer = None               # mujoco.viewer handle: advance() then runs in real time
-        self._wall0 = None
-        self._trunk = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_BODY, "trunk")
+        self._wall0 = self._sim0 = self._scale0 = None
+        self.time_scale = 1.0            # viewer pacing: sim seconds per wall-clock second
+        self._trunk =mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_BODY, "trunk")
         self._foot_geoms = [mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_GEOM, f"foot_{n}")
                             for n in vm.LEG_NAMES]
         self._rec = record is not None
@@ -140,11 +141,16 @@ class SimWorld:
                 self.draw_trail(self.viewer.user_scn)
             self._trail_drawn = len(self.trail)
         self.viewer.sync()
-        if self._wall0 is None:
-            self._wall0 = _CLOCK() - self.d.time
-        ahead = self.d.time - (_CLOCK() - self._wall0)
+        # pace: sim time runs time_scale x wall-clock time (re-anchored when the scale changes,
+        # and after a stall, rather than racing to catch up)
+        now = _CLOCK()
+        if self._wall0 is None or self._scale0 != self.time_scale:
+            self._wall0, self._sim0, self._scale0 = now, self.d.time, self.time_scale
+        ahead = (self.d.time - self._sim0) / self.time_scale - (now - self._wall0)
         if ahead > 0:
             _REAL_SLEEP(ahead)
+        elif ahead < -0.25:
+            self._wall0 = None
 
     def _track_support(self):
         """Static-stability sample: the feet in contact with the ground and how far the whole-body

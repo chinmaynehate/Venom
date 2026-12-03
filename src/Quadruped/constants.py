@@ -38,6 +38,15 @@ class SpotRotate:
         self.Y_MAX = 2.5
         self.Y_MIN = -2.5
 
+class CreepSide:
+    def __init__(self):
+        # Sideways creep (crab walk, Quadruped.CreepSide): each foot travels Y_MIN..Y_MAX (cm)
+        # along its own y axis, in the sense that pushes the body sideways.  Leg A's y runs to
+        # -Y_MAX in one direction, and its yaw servo has only ~20 deg towards -y, so the stride
+        # is 5 cm like the spot rotate's.
+        self.Y_MAX = 2.5
+        self.Y_MIN = -2.5
+
 
 # Dynamic Leg Placing Params
 # Pins for BumpSwitch
@@ -112,3 +121,5 @@ SPOT_ROTATE_LEFT=4     # spot rotate: turn on the spot (Quadruped.SpotRotate), c
 SPOT_ROTATE_RIGHT=5    # spot rotate, clockwise
 CREEP_TURN_LEFT=6    # creep forward while turning left  (Quadruped.CreepTurn)
 CREEP_TURN_RIGHT=7   # creep forward while turning right
+CREEP_SIDE_LEFT=8    # sideways creep (crab walk) to the left  (Quadruped.CreepSide)
+CREEP_SIDE_RIGHT=9   # sideways creep to the right
