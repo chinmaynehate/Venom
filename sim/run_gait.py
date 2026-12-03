@@ -47,9 +47,10 @@ def main():
     sm = world.support_margins
     if sm:
         import numpy as np
-        sm = np.array(sm) * 100
-        print(f"3-foot stance CoM margin: min={sm.min():+.2f} cm median={np.median(sm):+.2f} cm "
-              f"(outside triangle {100*np.mean(sm < 0):.0f}% of 3-foot samples)")
+        tip = np.mean([m is None or m < 0 for _, m in sm]) * 100
+        on = np.array([m for _, m in sm if m is not None]) * 100
+        print(f"static stability: CoM outside support / <3 feet down {tip:.1f}% of the time; "
+              f"min margin with >=3 feet down {on.min():+.2f} cm")
     if a.video:
         world.save_video(a.video); print("video:", a.video, f"({len(world.frames)} frames)")
 

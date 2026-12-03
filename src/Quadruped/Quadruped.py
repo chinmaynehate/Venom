@@ -215,6 +215,7 @@ class Quadruped:
         # input("Press Any Key to PushBack2")
         # Step 2.2 - Push Forward
         self.stanceBackward(self.creep.totalShiftSize,diffFactor)
+        time.sleep(0.1)     # let the body shift over A,C,D before B lifts (else it tips toward B)
 
 
         # Step 1 - Step Leg B Forward
@@ -275,6 +276,7 @@ class Quadruped:
         # input("Press Any Key to PushBack2")
         # Step 2.2 - Push Forward
         self.stanceBackward(self.creep.totalShiftSize,diffFactor)
+        time.sleep(0.1)     # let the body shift over A,C,D before B lifts (else it tips toward B)
 
 
         # Step 1 - Step Leg B Forward

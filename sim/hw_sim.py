@@ -47,7 +47,8 @@ class SimWorld:
         self.warnings = 0
         self.max_tilt = 0.0              # peak |roll| or |pitch| in degrees
         self.log = []                    # (t, x, y, z) trunk samples
-        self.support_margins = []        # CoM margin inside the 3-foot support triangle (m)
+        self.support_margins = []        # (feet down, CoM margin inside support polygon in m | None)
+        self._substep = 0
         self._trunk = mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_BODY, "trunk")
         self._foot_geoms = [mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_GEOM, f"foot_{n}")
                             for n in vm.LEG_NAMES]
@@ -95,30 +96,39 @@ class SimWorld:
             self.m.actuator_forcerange[:, 0], self.m.actuator_forcerange[:, 1] = -lim, lim
             self.d.ctrl[:] += np.clip(self.cmd - self.d.ctrl, -step, step)
             mujoco.mj_step(self.m, self.d)
+            self._substep += 1
+            if self._substep % 5 == 0:
+                self._track_support()
             if self._rec and self.d.time >= self._next_frame:
                 self._frame(); self._next_frame += 1.0 / self.fps
         self.log.append((self.d.time, *self.d.qpos[:3]))
         _, _, r, p = self.trunk_pose()
         self.max_tilt = max(self.max_tilt, abs(r), abs(p))
-        self._track_support()
         if self.t_limit is not None and self.d.time >= self.t_limit:
             raise StopSim()
 
     def _track_support(self):
-        """While exactly 3 feet are on the floor, record how far the whole-body CoM (ground
-        projection) is inside their support triangle (negative = outside, would tip)."""
-        feet = [self.d.geom_xpos[g][:2] for g in self._foot_geoms
+        """Static-stability sample: the feet on the floor and how far the whole-body CoM (ground
+        projection) is inside their support polygon (negative = outside).  Fewer than 3 feet
+        down is recorded as margin None: the robot is balancing on an edge, i.e. tipping."""
+        feet = [self.d.geom_xpos[g][:2].copy() for g in self._foot_geoms
                 if self.d.geom_xpos[g][2] < vm.FOOT_R + 0.002]
-        if len(feet) != 3:
-            return
+        if len(feet) < 3:
+            self.support_margins.append((len(feet), None)); return
         c = self.d.subtree_com[self._trunk][:2]
-        a, b, e = feet
-        if (b[0]-a[0])*(e[1]-a[1]) - (b[1]-a[1])*(e[0]-a[0]) < 0: b, e = e, b   # counter-clockwise
-        def side(p, q):                                  # signed distance of c left of edge p->q
-            d = q - p
-            return (d[0]*(c[1]-p[1]) - d[1]*(c[0]-p[0])) / (np.hypot(*d) + 1e-12)
-        m = min(side(a, b), side(b, e), side(e, a))
-        self.support_margins.append(m)
+        pts = sorted(map(tuple, feet))                     # convex hull (monotone chain), CCW
+        cross = lambda o, a, b: (a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0])
+        lo, hi = [], []
+        for p in pts:
+            while len(lo) >= 2 and cross(lo[-2], lo[-1], p) <= 0: lo.pop()
+            lo.append(p)
+        for p in reversed(pts):
+            while len(hi) >= 2 and cross(hi[-2], hi[-1], p) <= 0: hi.pop()
+            hi.append(p)
+        hull = [np.array(p) for p in lo[:-1] + hi[:-1]]
+        m = min(((q - p)[0]*(c[1]-p[1]) - (q - p)[1]*(c[0]-p[0])) / (np.hypot(*(q - p)) + 1e-12)
+                for p, q in zip(hull, hull[1:] + hull[:1]))
+        self.support_margins.append((len(feet), m))
 
     def _frame(self):
         self.cam.lookat[:] = 0.9 * self.cam.lookat + 0.1 * np.array([*self.d.qpos[:2], 0.10])

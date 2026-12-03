@@ -27,9 +27,12 @@ hangs under the hip bracket (its 5 cm body ~ the code's 5.5 cm hip drop); the kn
 rides on the femur.  There is no assembly file, so how the parts stack is read off the photos.
 ESTIMATES (no exact source): R1 (3 cm), leg angle (45 deg), plate stacking height, X-cut widths,
 floor-plate height, controller / battery size and mass, Bioloid bracket masses.
-Check: with this geometry the coded creep keeps the whole-body CoM inside the 3-foot support
-triangle for the whole cycle (physics run: min +2.2 cm), as observed on the real robot; other
-leg layouts do not.
+Check: in the commanded poses the coded creep keeps the whole-body CoM inside the 3-foot support
+triangle before every swing (about +2 cm), as observed on the real robot; other leg layouts do
+not.  In physics, Quadruped.Creep() used to lift leg B straight after a stanceBackward() with no
+sleep (every other swing has 0.1 s), so B left the ground before the body had shifted over
+and the robot tipped onto the A-C diagonal and crabbed sideways.  The 0.1 s pause added there
+fixes it: creep now walks straight with < 1 deg tilt.
 
 LEG DIRECTION: from the photo in the README the legs radiate diagonally from the four corner arms
 (X / spider layout), so each leg frame's x axis points ~45deg off the body axes along the
@@ -75,6 +78,14 @@ ELECTRONICS_MASS = CONTROLLER["mass"] + BATTERY["mass"]
 # Bioloid aluminium/plastic F-frames + screws per link (estimate: ~5-6 g per frame)
 MASS_HIP_LINK, MASS_FEMUR_LINK = 0.015, 0.020
 FOOT_R, FOOT_MASS = 0.012, 0.008
+# Feet: a small rubber balloon over the end-effector ball (as on the robot) for grip.
+#   * latex on a smooth floor: sliding mu ~1.5 (estimate; rubber on tile/table is ~1-2)
+#   * the balloon squashes into a ~1-2 cm contact patch, so it resists twisting and rolling
+#     far more than a hard ball: torsional / rolling friction raised accordingly
+#   * soft contact: ~10 ms time constant, critically damped -> a few mm of squash under load
+FOOT_FRICTION = "1.5 0.03 0.003"
+FOOT_SOLREF, FOOT_SOLIMP = "0.01 1", "0.8 0.95 0.004"
+C_BALLOON = ".95 .55 .2 1"
 # AX-12A: the horn axis sits ~11.5 mm from one end of the 50 mm body, so the body centre is
 # 13.5 mm from the axis along its long side.  The horn axis is along the 32 mm side.
 SERVO_AXIS_OFF = sv.BODY[0] / 2 - 0.0115
@@ -149,7 +160,8 @@ def _leg_xml(n):
           <geom type="mesh" mesh="tibia_plate" pos="0 {-tib} 0" mass="{PART_MASS['tibia_plate']}" rgba="{C_ACRYLIC}" {VIS}/>
           <geom type="mesh" mesh="end_effector" pos="{ee_x} 0 0" mass="{PART_MASS['end_effector']}" rgba="{C_PLA}" {VIS}/>
           <geom name="foot_{n}" type="sphere" pos="{L_TIBIA} 0 0" size="{FOOT_R}" mass="{FOOT_MASS}"
-                friction="1.2 0.02 0.002" contype="1" conaffinity="1" rgba="{C_FOOT}"/>
+                friction="{FOOT_FRICTION}" solref="{FOOT_SOLREF}" solimp="{FOOT_SOLIMP}" priority="1"
+                condim="6" contype="1" conaffinity="1" rgba="{C_BALLOON}"/>
           <site name="tip_{n}" pos="{L_TIBIA} 0 0" size="0.004" group="4"/>
         </body>
       </body>
