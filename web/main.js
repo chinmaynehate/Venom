@@ -2,7 +2,6 @@ import { C } from "./constants.js";
 import { LINKS } from "./ik.js";
 import { initS1 } from "./s1.js";
 import { initS2 } from "./s2.js";
-import { initSd } from "./sd.js";
 
 // numbers shown in the prose come from the generated constants, not from the HTML
 const vals = { femur: LINKS.femur, tibia: LINKS.tibia, hipDrop: LINKS.hipDrop, R1: C.model.R1_cm };
@@ -10,7 +9,7 @@ document.querySelectorAll("[data-c]").forEach((el) => { el.textContent = vals[el
 
 initS1();
 initS2();
-initSd();
+import("./hero.js").then((h) => h.initHero()).catch((e) => console.error("hero", e));
 
 // 3D sections load only when scrolled near, one WebGL context at a time per section
 const lazy = { s3: "./s3.js", s4: "./s4.js", s5: "./s5.js" };
@@ -41,4 +40,24 @@ const paintAll = () => document.querySelectorAll("input[type=range]").forEach(pa
 paintAll(); addEventListener("load", paintAll);
 // sliders moved by code (the linked forward/inverse demo) do not fire "input": catch their value changes too
 const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-Object.defineProperty(HTMLInputElement.prototype, "value", { ...desc, set(v) { desc.set.call(this, v); if (this.type === "range") paintRange(this); } });
+Object.defineProperty(HTMLInputElement.prototype, "value", { ...desc, set(v) { desc.set.call(this, v); if (this.type === "range") { paintRange(this); this.dispatchEvent(new Event("vc")); } } });
+
+// ---- motion: ambient background, scroll reveals, hero parallax (all off for reduced motion) ----
+{
+  const bg = document.createElement("div"); bg.className = "bg"; bg.setAttribute("aria-hidden", "true");
+  bg.innerHTML = "<i></i><i></i><i></i>"; document.body.prepend(bg);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const targets = [...document.querySelectorAll("header.top .wrap > *, main section > :not(.stage):not(.split), main section .split > :not(.stage)")];
+    const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); ro.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+    targets.forEach((el, i) => { el.classList.add("rv"); el.style.setProperty("--d", `${Math.min(i % 6, 5) * 0.07}s`); ro.observe(el); });
+    // fast jumps (anchor links, scrollbar drags): reveal everything already above the fold edge
+    let pend = 0;
+    addEventListener("scroll", () => { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => document.querySelectorAll(".rv:not(.in)").forEach((el) => { if (el.getBoundingClientRect().top < innerHeight * 0.95) el.classList.add("in"); })); }, { passive: true });
+    // hero glow follows the pointer: one rAF-throttled transform on the hero only (no page-wide style recalcs)
+    const hero = document.querySelector("header.top"); let px = 0, py = 0, pq = 0;
+    addEventListener("pointermove", (e) => {
+      px = (e.clientX / innerWidth - 0.5) * -30; py = (e.clientY / innerHeight - 0.5) * -20;
+      if (!pq) pq = requestAnimationFrame(() => { pq = 0; hero.style.setProperty("--mx", px.toFixed(1) + "px"); hero.style.setProperty("--my", py.toFixed(1) + "px"); });
+    }, { passive: true });
+  }
+}

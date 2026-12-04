@@ -159,10 +159,6 @@ export function initS2() {
       { yMin: 0, yMax: CAP, title: "sensitivity: degrees per mm of foot travel", marker: sw.R, xmin: sw.inner, xmax: sw.outer });
   }
 
-  // limits table, from FixedPoints / dirVector
-  const tb = $("#s2-limits");
-  tb.innerHTML = `<tr><th class="l">leg</th><th>hip yaw</th><th>femur</th><th>knee</th></tr>` +
-    C.legNames.map((n, i) => `<tr><td class="l">${n}</td>` + [0, 1, 2].map((j) => { const [lo, hi] = jointAngleRange(i, j); return `<td>${fmt(lo, 0)} … ${fmt(hi, 0)}°</td>`; }).join("") + "</tr>").join("");
   $("#s2-legend").innerHTML = `
     <span><svg viewBox="0 0 34 14"><rect width="34" height="14" fill="none" stroke="var(--border)"/></svg>reachable</span>
     <span><svg viewBox="0 0 34 14"><defs><pattern id="ph" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M-1 9L9 -1" stroke="var(--bad)" stroke-width="1.5"/></pattern></defs><rect width="34" height="14" fill="url(#ph)" stroke="var(--border)"/></svg>unreachable (hatched)</span>

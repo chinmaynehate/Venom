@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { getInverse, ikTrace } from "../ik.js";
+import { getInverse, ikTrace, LINKS_ORIGINAL } from "../ik.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2] ?? join(here, "testvectors.json");
@@ -18,7 +18,7 @@ const ill = { n: 0, flagMismatch: 0, maxErr: 0, maxAbsDisc: 0, flipped: [] };
 let maxErr = 0, maxErr2 = 0, flagMismatch = [], angleMismatch = [], nOk = 0, nFail = 0;
 const byCat = {};
 for (const v of vectors) {
-  const js = getInverse(v.x, v.y, v.z);
+  const js = getInverse(v.x, v.y, v.z, LINKS_ORIGINAL);
   const c = (byCat[v.cat] ??= { n: 0, ok: 0, maxErr: 0 });
   c.n++;
   const isIll = Math.abs(v.disc) < ILL;
@@ -35,7 +35,7 @@ for (const v of vectors) {
     if (e > tolerance_deg) angleMismatch.push({ v, js, e });
   }
   // second solution (th12 / th13), from the source patched to return it
-  const t = ikTrace(v.x, v.y, v.z);
+  const t = ikTrace(v.x, v.y, v.z, LINKS_ORIGINAL);
   const e2 = Math.max(Math.abs(t.th12 - v.th12), Math.abs(t.th13 - v.th13));
   if (!isIll) {
     maxErr2 = Math.max(maxErr2, e2);

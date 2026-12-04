@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { C } from "./constants.js";
 import { legToTrunk, legCommands, physicalAngles, getInverse } from "./ik.js";
-import { loadModel, buildRobot, makeStage, dot } from "./rig.js";
+import { loadModel, buildRobot, makeStage, dot, label, lineObj, setLine } from "./rig.js";
 import { creepStart } from "./s4.js";
 import { $, bindRange, setText, fmt } from "./ui.js";
 
@@ -57,7 +57,14 @@ export async function init() {
   const poly = new THREE.Mesh(polyGeo, new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false })); poly.frustumCulled = false; stage.scene.add(poly);
   const plGeo = new THREE.BufferGeometry(); plGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12 * 3), 3));
   const polyLine = new THREE.LineLoop(plGeo, new THREE.LineBasicMaterial({ color: 0xff8a1f })); polyLine.frustumCulled = false; stage.scene.add(polyLine);
-  const com = dot(0x111111, 0.9); stage.scene.add(com);
+  // centre of mass: a white marker at body height, a dashed drop line, and its footprint on the ground
+  const com = dot(0xffffff, 0.45, true); stage.scene.add(com);                 // the footprint (ground projection)
+  const comBall = dot(0xffffff, 0.9, true); stage.scene.add(comBall);
+  const comLine = lineObj(2, 0xffffff, { dashed: true, opacity: 0.9 }); stage.scene.add(comLine);
+  const comTag = label("COM", "#ffffff", 4.2); stage.scene.add(comTag);
+  const gauge = $("#s5-com");
+  gauge.innerHTML = `<span class="mt">COM margin</span><div class="trk"><i class="zero"></i><b></b></div><span class="mv"></span>`;
+  const gFill = gauge.querySelector("b"), gVal = gauge.querySelector(".mv");
   const tgtDots = NAMES.map(() => null);
 
   const { events, duration } = creepEvents(40);
@@ -69,7 +76,7 @@ export async function init() {
   function reset() {
     st.t = 0; st.i = 0; st.body.set(0, 0); st.label = "start pose";
     const s = creepStart();
-    NAMES.forEach((n, k) => { const ph = physicalAngles(k, getInverse(...s[k])); cmd[n] = [ph.yaw, ph.femur, ph.knee]; cur[n] = cmd[n].slice(); robot.setAngles(n, ...cur[n]); });
+    NAMES.forEach((n, k) => { const ph = physicalAngles(k, getInverse(...s[k])); cmd[n] = [ph.yaw, ph.femur, ph.knee]; cur[n] = cmd[n].slice(); robot.setAngles(n, ...cur[n], true); });
     st.i = events.findIndex((e) => e.label !== "start pose");   // the start-pose events are applied above
     trails.forEach((t) => { t.n = 0; t.l.geometry.setDrawRange(0, 0); });
     tmarks.splice(0).forEach((m) => stage.scene.remove(m));
@@ -97,7 +104,7 @@ export async function init() {
     let moving = false;
     NAMES.forEach((n) => {
       for (let j = 0; j < 3; j++) { const d = cmd[n][j] - cur[n][j]; if (Math.abs(d) > 1e-6) { cur[n][j] += Math.max(-step, Math.min(step, d)); moving = true; } }
-      robot.setAngles(n, ...cur[n]);
+      robot.setAngles(n, ...cur[n], true);
     });
     // body: planted feet (those low enough to carry weight) stay put, so the body moves the opposite way
     robot.root.position.set(st.body.x, st.body.y, 0);
@@ -122,16 +129,23 @@ export async function init() {
     H.slice(0, 12).forEach((p, i) => plGeo.attributes.position.setXYZ(i, p[0], p[1], gz));
     plGeo.attributes.position.needsUpdate = true; plGeo.setDrawRange(0, Math.min(H.length, 12));
     com.position.set(st.body.x, st.body.y, gz);
+    const zc = 1.5; comBall.position.set(st.body.x, st.body.y, zc); comTag.position.set(st.body.x, st.body.y, zc + 3.2);
+    setLine(comLine, [[st.body.x, st.body.y, zc], [st.body.x, st.body.y, gz]]);
     let margin = null;
     if (H.length >= 3) margin = Math.min(...H.map((p, i) => { const q = H[(i + 1) % H.length]; return ((q[0] - p[0]) * (st.body.y - p[1]) - (q[1] - p[1]) * (st.body.x - p[0])) / Math.hypot(q[0] - p[0], q[1] - p[1]); }));
     st.margin = margin; st.down = down.length;
+    const inside = margin !== null && margin >= 0, tone = margin === null ? 0xf5b642 : inside ? 0xff8a1f : 0xff3b3b;
+    poly.material.color.setHex(tone); polyLine.material.color.setHex(tone); com.material.color.setHex(inside || margin === null ? 0xffffff : 0xff6b6b);
+    const lo = -6, hi = 10, zero = (0 - lo) / (hi - lo) * 100, pos = margin === null ? zero : (Math.min(hi, Math.max(lo, margin)) - lo) / (hi - lo) * 100;
+    gFill.style.left = Math.min(zero, pos) + "%"; gFill.style.width = Math.abs(pos - zero) + "%"; gauge.classList.toggle("bad", margin !== null && !inside); gauge.classList.toggle("na", margin === null);
+    setText(gVal, margin === null ? "needs 3 feet" : `${inside ? "inside" : "outside"} by ${fmt(Math.abs(margin), 1)} cm`);
     // camera follows the body
     stage.controls.target.lerp(new THREE.Vector3(st.body.x, st.body.y, -8), dt ? Math.min(1, dt * 4) : 1);
     stage.camera.position.x += (st.body.x - (stage.camera.position.x - stage.camera.position.x)) * 0; // (orbit keeps its own offset)
     stage.grid.position.set(Math.round(st.body.x / 5) * 5, Math.round(st.body.y / 5) * 5, groundZ);
     const s = $("#s5-status");
     s.className = "status " + (margin === null ? "warn" : margin >= 0 ? "ok" : "bad");
-    setText(s, `${st.label} · feet down: ${st.down}` + (margin === null ? " · fewer than three feet down" : ` · body centre ${fmt(Math.abs(margin), 1)} cm ${margin >= 0 ? "inside" : "outside"} the support polygon`));
+    setText(s, `${st.label} · feet down: ${st.down}` + (margin === null ? " · fewer than three feet down" : ` · COM ${fmt(Math.abs(margin), 1)} cm ${margin >= 0 ? "inside" : "outside"} the support polygon`));
     return moving || force;
   }
 

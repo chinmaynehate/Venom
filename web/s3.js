@@ -4,6 +4,8 @@ import { C } from "./constants.js";
 import { LINKS, ikTrace, legToTrunk, planarFK, legFK, legCommands, explain, physicalAngles, D2R } from "./ik.js";
 import { loadModel, buildRobot, makeStage, label, lineObj, setLine, dot, hex } from "./rig.js";
 import { $, css, fmt, bindRange, setText } from "./ui.js";
+import { jointRings } from "./widgets.js";
+import { dotPad } from "./dotpad.js";
 
 const NAME = "D", LEG = 3;          // front-right: a right leg uses the leg frame as it is (left legs are mirrored)
 
@@ -15,12 +17,13 @@ export async function init() {
   stage.grid.position.set(hipP.hx_cm, hipP.hy_cm, C.creep.DEFAULT_Z - C.model.footRadius_cm);
   const robot = buildRobot(T, [NAME], { trunkOpacity: 0.3 });
   stage.scene.add(robot.root);
+  stage.tickers.push(robot.step);
 
   const L2T = (x, y, z) => legToTrunk(NAME, x, y, z);
   const colA = hex("--a"), colB = hex("--b");
-  const tgt = dot(0xff8a1f, 0.8), cad = dot(0x2563eb, 0.5);
-  stage.scene.add(tgt, cad);
-  const skel = lineObj(3, 0xff8a1f); stage.scene.add(skel);
+  const tgt = dot(0xffffff, 0.8);
+  stage.scene.add(tgt);
+  const skel = lineObj(3, 0xfff0e4); stage.scene.add(skel);
   const proj = lineObj(3, 0x888888, { opacity: 0.8 }); stage.scene.add(proj);   // hip axis -> projection -> target
   const arcL = lineObj(25, 0x2563eb); stage.scene.add(arcL);
   // the plane the yaw selects
@@ -41,7 +44,10 @@ export async function init() {
   // forward mode: the three joint angles are the input and the foot position is the output
   let mode = "inv";
   const fwd = { yaw: 0, femur: 30, knee: -90 };       // knee = bend relative to the femur
-  const fctl = ["yaw", "femur", "knee"].map((k) => bindRange($(`#s3-f${k}`), $(`#s3-f${k}-o`), 1, (v) => { fwd[k] = v; mode = "fwd"; update(); }));
+
+  const KEYS = ["yaw", "femur", "knee"];
+  const rings = jointRings($("#s3-rings"), LEG, (j, v) => { Object.assign(fwd, last); fwd[KEYS[j]] = v; mode = "fwd"; update(); });   // forward: turn a joint on its gauge
+  dotPad($("#s3-pad"), { hs: $("#s3-x"), vs: $("#s3-z"), ws: $("#s3-y"), leg: () => LEG });
 
   function update() {
     let x, y, z, th, t = null, cmd = null, msg, cls, skelKnee = null;
@@ -65,7 +71,7 @@ export async function init() {
     if (mode === "inv") {
       if (cmd.ok) {
         const p = physicalAngles(LEG, cmd.ik);
-        Object.assign(last, { yaw: p.yaw, femur: p.femur, knee: p.knee }); Object.assign(fwd, last); fctl.forEach((c, i) => c.set(fwd[["yaw", "femur", "knee"][i]]));
+        Object.assign(last, { yaw: p.yaw, femur: p.femur, knee: p.knee }); Object.assign(fwd, last);
         skelKnee = planarFK(t.th02, t.th03).knee;       // idealised skeleton (zero offset)
         const info = explain(x, y, z, LEG);
         cls = info.kind === "ok" ? "ok" : "warn";
@@ -73,11 +79,12 @@ export async function init() {
       } else { cls = "bad"; msg = explain(x, y, z, LEG).text + ". The leg stays where it was."; }
     }
     if (skelKnee) {
-      setLine(skel, [L2T(0, 0, 0), L2T(0, 0, -LINKS.hipDrop), L2T(skelKnee[0] * Math.cos(th), skelKnee[0] * Math.sin(th), skelKnee[1] - LINKS.hipDrop), L2T(x, y, z)]);
+      const ro = LINKS.offset, kr = ro + skelKnee[0], cs = Math.cos(th), sn = Math.sin(th);
+      setLine(skel, [L2T(0, 0, 0), L2T(ro * cs, ro * sn, 0), L2T(ro * cs, ro * sn, -LINKS.hipDrop), L2T(kr * cs, kr * sn, skelKnee[1] - LINKS.hipDrop), L2T(x, y, z)]);
       skel.visible = true;
     } else skel.visible = false;
     robot.setAngles(NAME, last.yaw, last.femur, last.knee);
-    cad.position.copy(robot.footWorld(NAME));
+    rings.set([last.yaw, last.femur, last.knee]);
     const s = $("#s3-status"); s.className = "status " + cls; setText(s, msg);
     stage.invalidate();
   }

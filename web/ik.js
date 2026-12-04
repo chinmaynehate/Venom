@@ -11,12 +11,16 @@
 
 import { C } from "./constants.js";
 
-export const LINKS = {
+/** The link lengths exactly as the robot code has them (the radial offset is 0). verify/ uses these. */
+export const LINKS_ORIGINAL = {
   hipDrop: C.linkLength[0],   // l1: hip-yaw axis -> femur axis, vertical
-  offset: C.linkLength[1],    // l01 (r1 in the code): radial offset hip axis -> femur axis. 0 in the IK.
+  offset: C.linkLength[1],    // l01 (r1 in the code): radial offset hip axis -> femur axis. 0 in the original.
   femur: C.linkLength[2],     // l2 (r2)
   tibia: C.linkLength[3],     // l3 (r3)
 };
+/** What the page uses: the same solver, but with the real bracket offset filled in (the code has a parameter for it),
+ *  so the CAD foot lands exactly on the target. This is the one deliberate deviation from the original constants. */
+export const LINKS = { ...LINKS_ORIGINAL, offset: C.model.R1_cm };
 export const D2R = Math.PI / 180;
 export const R2D = 180 / Math.PI;
 

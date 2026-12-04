@@ -24,7 +24,8 @@ Then open <http://localhost:8077/>.
 | `index.html`, `style.css` | page and styling (dark theme) |
 | `ik.js` | the one shared kinematics module: port of `getInverse`, forward kinematics, servo mapping, leg mounting |
 | `constants.js` | **generated**, every number on the page (link lengths, servo offsets, gait constants, leg mounts) |
-| `s1.js` … `s5.js`, `plane.js`, `rig.js`, `ui.js`, `main.js` | section scripts and helpers; 3D sections load lazily |
+| `s1.js` … `s5.js`, `legdemo.js`, `plane.js`, `rig.js`, `ui.js`, `main.js` | section scripts and helpers; 3D sections load lazily |
+| `hero.js`, `dotpad.js`, `widgets.js` | the 3D hero robot, the dot-matrix foot-target pad, ring gauges and the joint-range tick meter |
 | `assets/venom.glb` | rigged CAD (about 1.1 MB) |
 | `tools/` | generators for `constants.js` and the GLB |
 | `verify/` | Python-vs-JS cross-check, test vectors, result |
@@ -54,3 +55,9 @@ See `verify/result.txt` for the numbers.
 
 The body-pose control in section 4 is not in the original code (its `Transform3D` is unfinished). It uses the same per-leg IK and leaves failing legs unwritten, like `Leg.setLegPos`.
 The servo 0–180 clamp is applied outside the IK in the original, and the page shows it the same way.
+
+## One deliberate deviation
+
+The original code has a radial-offset parameter between the hip axis and the femur pivot and sets it to 0, so on the real leg the foot lands about 4.5 cm further out than commanded
+(the simulation shows this). For explanation, the page fills that parameter with the bracket length from the CAD model, so the foot lands exactly on the target and there is a single dot.
+`ik.js` exports both link sets: `LINKS_ORIGINAL` (as in the robot code, used by `verify/`) and `LINKS` (used by the page). The cross-check still passes against the original.

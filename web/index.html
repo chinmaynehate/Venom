@@ -6,12 +6,14 @@
 <title>Venom: how the legs find their angles</title>
 <meta name="description" content="Interactive explainer for the inverse kinematics of Venom, a 12-DOF sprawling quadruped, driven by its real CAD model.">
 <meta name="color-scheme" content="dark">
-<link rel="stylesheet" href="style.css?v=6">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+<link rel="stylesheet" href="style.css?v=53">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "./ik.js": "./ik.js?v=53", "./constants.js": "./constants.js?v=53", "./ui.js": "./ui.js?v=53", "./widgets.js": "./widgets.js?v=53", "./dotpad.js": "./dotpad.js?v=53", "./hero.js": "./hero.js?v=53", "./rig.js": "./rig.js?v=53", "./plane.js": "./plane.js?v=53", "./s1.js": "./s1.js?v=53", "./s2.js": "./s2.js?v=53", "./s3.js": "./s3.js?v=53", "./s4.js": "./s4.js?v=53", "./s5.js": "./s5.js?v=53", "./legdemo.js": "./legdemo.js?v=53" } }</script>
 </head>
 <body>
 
-<header class="top"><div class="wrap">
+<header class="top">
+  <div class="hero-stage" id="hero-stage" role="img" aria-label="The Venom robot, turning slowly. Drag to rotate."></div>
+  <div class="wrap">
   <div class="eyebrow"><span class="pill on">Inverse kinematics</span><span class="pill">12 DOF</span><span class="pill">Venom · VJTI</span></div>
   <h1>How the legs find their angles</h1>
   <p class="lede">Venom is a 12-DOF quadruped: three joints per leg. The gait only says where each foot should go; inverse kinematics turns that into joint angles.
@@ -24,7 +26,7 @@
 </div></header>
 
 <nav class="sticky" aria-label="Sections"><div class="wrap">
-  <a href="#s3">1 One leg</a><a href="#s1">2 The triangle</a><a href="#sd">3 Derivation</a><a href="#s2">4 Reach &amp; limits</a>
+  <a href="#s3">1 One leg</a><a href="#sd">2 Forward to inverse</a><a href="#s1">3 Intuition</a><a href="#s2">4 Reach &amp; limits</a>
   <a href="#s4">5 Whole robot</a><a href="#s5">6 Gait</a>
 </div></nav>
 
@@ -38,47 +40,60 @@
     <li><b>Forward kinematics:</b> given the three angles, where is the foot? Always exactly one answer.</li>
     <li><b>Inverse kinematics:</b> given where the foot should be, what are the angles? Harder: there may be two answers, or none. A walking robot needs this one, because a gait says where feet go.</li>
   </ul>
-  <p>Both sets of sliders below are live: move either and the other follows. Inverse splits in two: the hip yaw swings the leg until the foot sits in a vertical plane (the translucent sheet), then the femur and knee only have to reach it <em>within that plane</em> (next section).</p>
-  <div class="stage" id="s3-stage"><div class="msg">Loading 3D model…</div></div>
+  <div class="stage" id="s3-stage"><div class="msg">Loading 3D model…</div><div class="rings overlay" id="s3-rings" role="group" aria-label="Joint angles and how close each is to its limit"></div></div>
   <div class="duo">
     <div class="controls" id="s3-inv-controls">
       <p class="grouptitle"><b>Inverse</b> · move the foot, the angles follow</p>
+      <div class="padwrap" id="s3-pad"></div>
       <label>x (cm) <output id="s3-x-o"></output><input id="s3-x" type="range" min="-10" max="30" step="0.1" value="9" aria-label="Foot x in the leg frame"></label>
       <label>y (cm) <output id="s3-y-o"></output><input id="s3-y" type="range" min="-20" max="20" step="0.1" value="3" aria-label="Foot y in the leg frame"></label>
       <label>z (cm) <output id="s3-z-o"></output><input id="s3-z" type="range" min="-35" max="10" step="0.1" value="-17" aria-label="Foot z in the leg frame"></label>
     </div>
-    <div class="controls" id="s3-fwd-controls">
-      <p class="grouptitle"><b>Forward</b> · turn the joints, the foot follows</p>
-      <label>Hip yaw (°) <output id="s3-fyaw-o"></output><input id="s3-fyaw" type="range" min="-90" max="90" step="0.5" value="0" aria-label="Hip yaw angle"></label>
-      <label>Femur (°) <output id="s3-ffemur-o"></output><input id="s3-ffemur" type="range" min="-100" max="120" step="0.5" value="30" aria-label="Femur angle"></label>
-      <label>Knee bend (°) <output id="s3-fknee-o"></output><input id="s3-fknee" type="range" min="-150" max="60" step="0.5" value="-90" aria-label="Knee bend angle"></label>
-    </div>
   </div>
   <div class="legend" aria-hidden="true">
-    <span><b style="color:var(--b)">●</b> target (inverse) / idealised foot (forward)</span>
-    <span><b style="color:var(--a)">●</b> where the CAD foot ends up</span>
+    <span><b style="color:var(--b)">●</b> the foot target</span>
     <span>sheet: the plane the hip yaw selects</span>
+    <span>drag a gauge to turn that joint</span>
   </div>
   <div class="status" id="s3-status" role="status"></div>
-  <div class="callout"><b>Why two dots? </b>The solver assumes the femur pivot sits directly below the yaw axis. The real robot has a bracket in between
-    (<span data-c="R1"></span> cm in the model, a photo estimate), so the real foot lands that far further out.</div>
   <p class="note">Drag to orbit, scroll or pinch to zoom. Shown: front-right leg; left legs are mirror images.</p>
 </section>
 
 <!-- ======================================================= triangle -->
+<section id="sd">
+  <h2><span class="n">2</span>From forward to inverse</h2>
+  <h3>Forward: write the leg as a chain of matrices</h3>
+  <p>A matrix is a recipe for moving points. The leg needs two kinds:</p>
+  <ul class="tight">
+    <li><b>Rotation matrix</b> for each joint: rotation about the vertical z axis for the hip, rotation about the sideways y axis for the femur and the knee. It is made of the cosine and sine of the joint angle.</li>
+    <li><b>Translation matrix</b> for each link: the identity with the link’s length in its last column. It slides everything after it along the link.</li>
+  </ul>
+  <p>Walk down the leg from the hip, write one matrix per joint and per link, and multiply them in that order.</p>
+  <p class="legend"><span><b class="ang">cos, sin</b> depend on a joint angle (measured upward: a positive angle lifts the link)</span><span><b class="len">bracket_offset, hip_drop, femur_length, tibia_length</b> are fixed link sizes</span></p>
+  <div class="chain"><figure class="mcard"><figcaption><b>Hip yaw</b><br>rotation about z</figcaption><math class="mx"><mrow><mo>[</mo><mtable columnspacing="0.9em" rowspacing="0.3em"><mtr><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>1</mn></msub></mrow></mrow></mtd><mtd class="ang"><mrow><mo>&#x2212;</mo><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>1</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>1</mn></msub></mrow></mrow></mtd><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>1</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math></figure><span class="mdot" aria-hidden="true">×</span><figure class="mcard"><figcaption><b>Bracket</b><br>translation: out and down to the femur pivot</figcaption><math class="mx"><mrow><mo>[</mo><mtable columnspacing="0.9em" rowspacing="0.3em"><mtr><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="len"><mtext>bracket_offset</mtext></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="len"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="len"><mrow><mo>&#x2212;</mo><mtext>hip_drop</mtext></mrow></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math></figure><span class="mdot" aria-hidden="true">×</span><figure class="mcard"><figcaption><b>Femur joint</b><br>rotation about y</figcaption><math class="mx"><mrow><mo>[</mo><mtable columnspacing="0.9em" rowspacing="0.3em"><mtr><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="ang"><mrow><mo>&#x2212;</mo><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math></figure><span class="mdot" aria-hidden="true">×</span><figure class="mcard"><figcaption><b>Femur link</b><br>translation along the femur</figcaption><math class="mx"><mrow><mo>[</mo><mtable columnspacing="0.9em" rowspacing="0.3em"><mtr><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="len"><mtext>femur_length</mtext></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="len"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="len"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math></figure><span class="mdot" aria-hidden="true">×</span><figure class="mcard"><figcaption><b>Knee joint</b><br>rotation about y</figcaption><math class="mx"><mrow><mo>[</mo><mtable columnspacing="0.9em" rowspacing="0.3em"><mtr><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>3</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="ang"><mrow><mo>&#x2212;</mo><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>3</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>3</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="ang"><mrow><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>3</mn></msub></mrow></mrow></mtd><mtd class="z"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math></figure><span class="mdot" aria-hidden="true">×</span><figure class="mcard"><figcaption><b>Tibia link</b><br>translation along the tibia</figcaption><math class="mx"><mrow><mo>[</mo><mtable columnspacing="0.9em" rowspacing="0.3em"><mtr><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="len"><mtext>tibia_length</mtext></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="len"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd><mtd class="len"><mn>0</mn></mtd></mtr><mtr><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="z"><mn>0</mn></mtd><mtd class="o"><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math></figure></div>
+
+  <p>Multiply them in that order and apply the result to the origin. The last column of the product is the foot position, written in terms of the joint angles:</p>
+  <div class="eqblock" role="group" aria-label="Foot position in terms of the joint angles"><div class="eq"><math display="block"><mi>x</mi><mo>=</mo><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>1</mn></msub></mrow><mo>&#x22C5;</mo><mi>R</mi></math></div><div class="eq"><math display="block"><mi>y</mi><mo>=</mo><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>1</mn></msub></mrow><mo>&#x22C5;</mo><mi>R</mi></math></div><div class="eq"><math display="block"><mi>z</mi><mo>=</mo><mo>&#x2212;</mo><mtext>hip_drop</mtext><mo>+</mo><mtext>femur_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow><mo>+</mo><mtext>tibia_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><mrow><mo>(</mo><msub><mi>θ</mi><mn>2</mn></msub><mo>+</mo><msub><mi>θ</mi><mn>3</mn></msub><mo>)</mo></mrow></mrow></math></div><div class="eq soft defs">where <math><mi>R</mi><mo>=</mo><mtext>bracket_offset</mtext><mo>+</mo><mtext>femur_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow><mo>+</mo><mtext>tibia_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><mrow><mo>(</mo><msub><mi>θ</mi><mn>2</mn></msub><mo>+</mo><msub><mi>θ</mi><mn>3</mn></msub><mo>)</mo></mrow></mrow></math> is the distance of the foot from the hip axis.</div></div>
+  <p class="note">The two angles of the femur and knee add up because both joints turn about the same axis.</p>
+
+  <h3>Inverse: the angles from the foot position</h3>
+  <p>Solving those equations for the angles gives the result the robot code uses:</p>
+  <div class="eqblock" role="group" aria-label="Joint angles in terms of the foot position"><div class="eq"><math display="block"><msub><mi>θ</mi><mn>1</mn></msub><mo>=</mo><mrow><mi mathvariant="normal">atan2</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mi>y</mi><mo>,</mo><mi>x</mi><mo>)</mo></mrow></mrow></math></div><div class="eq"><math display="block"><msub><mi>θ</mi><mn>2</mn></msub><mo>=</mo><mo>&#x2212;</mo><mi>φ</mi><mo>+</mo><mrow><mi mathvariant="normal">atan2</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mi>D</mi><mo>,</mo><mo>&#xB1;</mo><msqrt><mrow><msup><mi>A</mi><mn>2</mn></msup><mo>+</mo><msup><mi>B</mi><mn>2</mn></msup><mo>&#x2212;</mo><msup><mi>D</mi><mn>2</mn></msup></mrow></msqrt><mo>)</mo></mrow></mrow></math></div><div class="eq"><math display="block"><msub><mi>θ</mi><mn>3</mn></msub><mo>=</mo><mrow><mi mathvariant="normal">atan2</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mrow><mi>z</mi><mo>+</mo><mtext>hip_drop</mtext></mrow><mo>&#x2212;</mo><mtext>femur_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow><mo>,</mo><mi>R</mi><mo>&#x2212;</mo><mtext>bracket_offset</mtext><mo>&#x2212;</mo><mtext>femur_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow><mo>)</mo></mrow></mrow><mo>&#x2212;</mo><msub><mi>θ</mi><mn>2</mn></msub></math></div><div class="eq soft defs">with <math><mi>R</mi><mo>=</mo><msqrt><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup></mrow></msqrt></math>, <math><mi>A</mi><mo>=</mo><mo>&#x2212;</mo><mrow><mo>(</mo><mrow><mi>z</mi><mo>+</mo><mtext>hip_drop</mtext></mrow><mo>)</mo></mrow></math>, <math><mi>B</mi><mo>=</mo><mtext>bracket_offset</mtext><mo>&#x2212;</mo><mi>R</mi></math>, <math><mi>φ</mi><mo>=</mo><mrow><mi mathvariant="normal">atan2</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mi>B</mi><mo>,</mo><mi>A</mi><mo>)</mo></mrow></mrow></math>, and</div><div class="eq soft"><math display="block"><mi>D</mi><mo>=</mo><mfrac><mrow><mn>2</mn><mo>&#x22C5;</mo><mtext>bracket_offset</mtext><mo>&#x22C5;</mo><mi>R</mi><mo>+</mo><msup><mtext>tibia_length</mtext><mn>2</mn></msup><mo>&#x2212;</mo><msup><mtext>femur_length</mtext><mn>2</mn></msup><mo>&#x2212;</mo><msup><mtext>bracket_offset</mtext><mn>2</mn></msup><mo>&#x2212;</mo><msup><mrow><mo>(</mo><mrow><mi>z</mi><mo>+</mo><mtext>hip_drop</mtext></mrow><mo>)</mo></mrow><mn>2</mn></msup><mo>&#x2212;</mo><msup><mi>R</mi><mn>2</mn></msup></mrow><mrow><mn>2</mn><mo>&#x22C5;</mo><mtext>femur_length</mtext></mrow></mfrac></math></div></div>
+  <details class="algebra"><summary>Show the algebra</summary>
+    <div class="eqblock"><div class="eq"><math display="block"><mrow><mi>R</mi><mo>&#x2212;</mo><mtext>bracket_offset</mtext><mo>&#x2212;</mo><mtext>femur_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow></mrow><mo>=</mo><mtext>tibia_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><mrow><mo>(</mo><msub><mi>θ</mi><mn>2</mn></msub><mo>+</mo><msub><mi>θ</mi><mn>3</mn></msub><mo>)</mo></mrow></mrow></math></div><div class="eq"><math display="block"><mrow><mrow><mi>z</mi><mo>+</mo><mtext>hip_drop</mtext></mrow><mo>&#x2212;</mo><mtext>femur_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow></mrow><mo>=</mo><mtext>tibia_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><mrow><mo>(</mo><msub><mi>θ</mi><mn>2</mn></msub><mo>+</mo><msub><mi>θ</mi><mn>3</mn></msub><mo>)</mo></mrow></mrow></math></div><div class="eq soft">Move the femur terms across. Square both lines and add: cos² + sin² = 1 removes θ₃.</div><div class="eq"><math display="block"><mrow><msup><mrow><mo>(</mo><mi>R</mi><mo>&#x2212;</mo><mtext>bracket_offset</mtext><mo>&#x2212;</mo><mtext>femur_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow><mo>)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo>(</mo><mrow><mi>z</mi><mo>+</mo><mtext>hip_drop</mtext></mrow><mo>&#x2212;</mo><mtext>femur_length</mtext><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow><mo>)</mo></mrow><mn>2</mn></msup></mrow><mo>=</mo><msup><mtext>tibia_length</mtext><mn>2</mn></msup></math></div><div class="eq soft">Multiply out and collect the sine and cosine of θ₂: <math><mi>A</mi><mrow><mspace width="0.2em"/><mi mathvariant="normal">sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow><mo>+</mo><mi>B</mi><mrow><mspace width="0.2em"/><mi mathvariant="normal">cos</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></mrow><mo>=</mo><mi>D</mi></math></div></div>
+  </details>
+  <p class="note">The plus and minus in θ₂ are the two solutions, knee up and knee down. If A² + B² − D² is negative the square root does not exist: the foot is out of reach.</p>
+  <p class="note">Learn more about it <a href="https://modernrobotics.org">here</a>.</p>
+</section>
+
+<!-- ======================================================= intuition -->
 <section id="s1">
-  <h2><span class="n">2</span>The triangle in the leg plane</h2>
-  <p>Once the hip has turned, the foot is just a distance out and a height down. The femur (<span data-c="femur"></span> cm) and tibia (<span data-c="tibia"></span> cm)
-    form a triangle with the straight line from the femur pivot to the foot, and its angles give the femur and knee angles. The triangle can be flipped, so there are
-    <b>two solutions</b>: knee up or knee down. The robot uses knee up. If the triangle cannot close, there is no solution.</p>
+  <h2><span class="n">3</span>Intuition: the triangle in the leg plane</h2>
+  <p>Once the hip has turned, the foot is just a distance out and a height down. The knee must sit one femur length from the femur pivot and one tibia length from the foot: the two dashed circles. They cross twice, so there are <b>two solutions</b>: knee up, which the robot uses, and knee down. If the circles do not meet, there is no solution.</p>
   <div class="grid2">
     <div>
       <canvas id="s1-canvas" class="plane" tabindex="0" role="img"
         aria-label="Side view of one leg with a draggable foot target. Both knee-up and knee-down poses are drawn. Arrow keys move the target."></canvas>
-      <div class="legend" aria-hidden="true">
-        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--a)" stroke-width="4" stroke-linecap="round"/><circle cx="17" cy="7" r="4" fill="var(--a)"/></svg>knee up (solid): the one the robot uses</span>
-        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--b)" stroke-width="3" stroke-dasharray="6 4"/><rect x="13" y="3" width="8" height="8" fill="var(--card)" stroke="var(--b)" stroke-width="2"/></svg>knee down (dashed)</span>
-      </div>
       <div class="controls">
         <label>Distance out (cm) <output id="s1-x-o"></output><input id="s1-x" type="range" min="0" max="26" step="0.1" value="9" aria-label="Foot distance out from the hip axis"></label>
         <label>Height (cm) <output id="s1-z-o"></output><input id="s1-z" type="range" min="-32" max="8" step="0.1" value="-17" aria-label="Foot height"></label>
@@ -90,32 +105,18 @@
     </div>
     <div>
       <div class="stage mini" id="s1-stage" aria-label="3D view of the real leg following the same target"><div class="msg">Loading 3D model…</div></div>
-      <p class="note">The real CAD leg, side-on, follows the same target. Here the leg is slid inward by the bracket offset so the foot lands on the target; section 1 shows the offset.</p>
-      <div class="card"><table id="s1-read" aria-label="Live joint angles"></table></div>
+      <p class="note" id="s1-rnote">The real CAD leg, side-on, follows the same target.</p>
     </div>
   </div>
 </section>
 
-<!-- ======================================================= derivation -->
-<section id="sd">
-  <h2><span class="n">3</span>How the solution is built</h2>
-  <canvas id="sd-canvas" class="plane" tabindex="0" role="img"
-    aria-label="Step-by-step picture of the solution: hip yaw from the top, then the femur circle, the tibia circle, and where they cross. Arrow keys move the foot."></canvas>
-  <fieldset class="steps-pick"><legend>Step</legend>
-    <label><input type="radio" name="sdstep" value="0" checked> 1 Turn the hip</label>
-    <label><input type="radio" name="sdstep" value="1"> 2 Femur circle</label>
-    <label><input type="radio" name="sdstep" value="2"> 3 Tibia circle</label>
-    <label><input type="radio" name="sdstep" value="3"> 4 Where they cross</label>
-  </fieldset>
-  <div class="status" id="sd-caption" role="status"></div>
-</section>
+
 
 <!-- ======================================================= reach -->
 <section id="s2">
   <h2><span class="n">4</span>Reach and limits</h2>
   <p>Because the tibia is much longer than the femur, a foot can only land in a <b>ring</b> around the femur pivot: at most <span id="s2-outer"></span> cm away (leg straight)
-    and at least <span id="s2-inner"></span> cm (knee fully folded). The inner part is a <b>dead zone</b>. Separately, each joint has a limited range and stops at its limit
-    anything beyond, so some reachable targets still end up elsewhere. Near either edge of the ring the knee swings wildly for tiny foot movements (a singularity).</p>
+    and at least <span id="s2-inner"></span> cm (knee fully folded). The inner part is a <b>dead zone</b>. Separately, each joint has a limited range and stops at its limit, so some reachable targets still end up elsewhere. Near either edge of the ring the knee swings wildly for tiny foot movements (a singularity).</p>
   <div class="grid2">
     <div>
       <canvas id="s2-canvas" class="plane" tabindex="0" role="img"
@@ -130,30 +131,28 @@
     </div>
     <div>
       <div class="stage mini" id="s2-stage" aria-label="3D view of the real leg following the same target"><div class="msg">Loading 3D model…</div></div>
-      <p class="note">The real CAD leg, side-on, shifted inward by the bracket offset so the foot lands on the target. Where a joint hits its limit, the leg shows the limited pose.</p>
+      <p class="note">The real CAD leg, side-on. Where a joint hits its limit, the leg shows the limited pose.</p>
       <div class="card">
         <canvas id="s2-plot" class="plot" role="img" aria-label="Femur and knee angles against distance of the target from the femur pivot"></canvas>
         <canvas id="s2-sens" class="plot" role="img" aria-label="Joint sensitivity in degrees per millimetre against distance, rising sharply at both ends"></canvas>
       </div>
       <p class="note">Both plots sweep the target’s distance along its current direction. The lower one is how many degrees a joint turns per millimetre of foot travel (capped at <span id="s2-cap"></span>).</p>
-      <div class="card tablewrap"><table id="s2-limits" aria-label="Joint angle range each leg allows"></table></div>
-      <p class="note">Standing height was chosen to keep the femur joints away from these ends.</p>
     </div>
   </div>
 </section>
 
 <!-- ======================================================= whole robot -->
 <section id="s4">
+  <div class="split">
   <h2><span class="n">5</span>Whole robot</h2>
-  <p>Each leg solves its own problem in its own frame; the legs differ only in where they are mounted (corner, 45° or 135° outward, left side mirrored).
-    Move one foot or all four. The body controls are an addition for this page: the feet stay planted and every leg re-solves for the new body pose.
-    A leg whose target is out of reach is simply left where it was.</p>
+  <p>Four independent copies of the same problem, each in its own leg frame. Tilting or lowering the body just moves every foot target in its leg’s frame while the feet stay planted. (Body pose is an addition for this page.)</p>
   <div class="stage" id="s4-stage"><div class="msg">Loading 3D model…</div></div>
   <div class="controls">
     <fieldset><legend>Foot target applies to</legend>
       <label><input type="radio" name="s4leg" value="0"> A</label><label><input type="radio" name="s4leg" value="1"> B</label>
       <label><input type="radio" name="s4leg" value="2"> C</label><label><input type="radio" name="s4leg" value="3" checked> D</label>
       <label><input type="radio" name="s4leg" value="all"> all</label></fieldset>
+    <div class="padwrap" id="s4-pad"></div>
     <label>x (cm) <output id="s4-x-o"></output><input id="s4-x" type="range" min="-2" max="22" step="0.1" value="9" aria-label="Selected foot x"></label>
     <label>y (cm) <output id="s4-y-o"></output><input id="s4-y" type="range" min="-12" max="12" step="0.1" value="1.5" aria-label="Selected foot y"></label>
     <label>z (cm) <output id="s4-z-o"></output><input id="s4-z" type="range" min="-28" max="0" step="0.1" value="-17" aria-label="Selected foot z"></label>
@@ -162,25 +161,31 @@
     <label>Body roll (°) <output id="s4-r-o"></output><input id="s4-r" type="range" min="-15" max="15" step="0.5" value="0" aria-label="Body roll, positive left side up"></label>
   </div>
   <p><button id="s4-reset" type="button">Reset to creep start pose</button></p>
-  <h3>The 12 joint angles</h3>
-  <div class="card tablewrap"><table id="s4-table" aria-label="Joint angles per leg"></table></div>
+  </div>
+  <div class="card" id="s4-ticks"></div>
   <p class="status" id="s4-status" role="status"></p>
 </section>
 
 <!-- ======================================================= gait -->
 <section id="s5">
   <h2><span class="n">6</span>A gait is a list of foot targets</h2>
-  <p>The creep gait lifts one foot at a time, swings it forward, puts it down, and now and then shifts the body over the planted feet. Press play. Lines are the commanded
-    targets; trails are where the feet really go, because the joints move in joint space. The orange polygon is the support polygon, the dot the body centre
-    (a stand-in for the centre of mass).</p>
-  <div class="stage" id="s5-stage"><div class="msg">Loading 3D model…</div></div>
+  <p>Walking starts with balance. The robot’s <b>centre of mass (COM)</b> is the point where its weight acts. Drop it straight down to the ground: if that point lies inside the <b>support polygon</b>, the area spanned by the planted feet, the robot stands. If it falls outside, the robot tips.</p>
+  <p>Lifting a foot leaves three, so the creep gait first shifts the body to put the COM inside that triangle, then swings the foot and sets it down. A gait is the list of foot targets that does this, one foot at a time. Press play and watch the margin.</p>
+  <div class="stage" id="s5-stage"><div class="msg">Loading 3D model…</div><div class="comgauge" id="s5-com" aria-hidden="true"></div></div>
   <div class="controls">
     <button id="s5-play" type="button">▶ Play</button>
     <button id="s5-step" type="button">Step ⏭</button>
     <button id="s5-restart" type="button">Restart</button>
     <label>Speed <output id="s5-speed-o"></output><input id="s5-speed" type="range" min="0.25" max="3" step="0.05" value="1" aria-label="Playback speed"></label>
   </div>
+  <div class="legend" aria-hidden="true">
+    <span><svg viewBox="0 0 34 14"><circle cx="17" cy="7" r="4" fill="#ff8a1f"/></svg>commanded foot target</span>
+    <span><svg viewBox="0 0 34 14"><path d="M2 12 C 10 12, 12 2, 32 3" fill="none" stroke="var(--fg)" stroke-width="2"/></svg>real foot path: bows away from the straight line, because joint angles are interpolated, not positions</span>
+    <span><svg viewBox="0 0 34 14"><polygon points="3,12 31,12 24,2 9,2" fill="rgba(255,106,34,.3)" stroke="var(--a)" stroke-width="2"/></svg>support polygon: ground area spanned by the planted feet</span>
+    <span><svg viewBox="0 0 34 14"><circle cx="17" cy="7" r="5" fill="#fff"/></svg>centre of mass, and its drop to the ground</span>
+  </div>
   <div class="status" id="s5-status" role="status"></div>
+  <p class="note">Simplified for explanation: the COM is taken at the centre of the body; body pose and the support polygon are added here; there are no joint dynamics or collisions; geometry beyond the link lengths is estimated from CAD and photos.</p>
 </section>
 
 </main>
@@ -191,6 +196,6 @@
 </div></footer>
 
 <noscript><div class="wrap"><p>This page needs JavaScript for the interactive demos.</p></div></noscript>
-<script type="module" src="main.js?v=7"></script>
+<script type="module" src="main.js?v=53"></script>
 </body>
 </html>
