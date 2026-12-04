@@ -141,6 +141,7 @@ def main():
     ap.add_argument("--level", action="store_true", help="start with slope levelling on")
     ap.add_argument("--tall", action="store_true", help="start in the tall stance (H)")
     ap.add_argument("--script", help="headless: scripted keys, e.g. 'w:8,wd:8,q:6,a:6,s:5'")
+    ap.add_argument("--summary", help="with --script: write the results as JSON to this file (sim/test_demos.py)")
     ap.add_argument("--shot", help="with --script: show the window too, save its last frame (png)")
     a = ap.parse_args()
 
@@ -248,6 +249,12 @@ def main():
                 segs.append([t, g, 0])
             segs[-1][2] += 1
         print("cycles: " + ", ".join(f"{g} x{n} (from {t:.1f}s)" for t, g, n in segs))
+    if a.summary:
+        import json
+        with open(a.summary, "w") as f:
+            json.dump({"sim_time": world.d.time, "cycles": len(log), "gaits": [g for _, g in log],
+                       "servo_clamps": clamps, "peak_tilt_deg": world.max_tilt, "end_xy_cm": [p[0] * 100, p[1] * 100],
+                       "heading_deg": yaw}, f, indent=1)
 
 
 if __name__ == "__main__":

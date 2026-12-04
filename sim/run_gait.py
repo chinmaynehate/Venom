@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--level", action="store_true", help="slope levelling on (Quadruped.levelBody from the IMU)")
     ap.add_argument("--on-slope", action="store_true", help="start already on the ramp, tilted with it")
     ap.add_argument("--settle", type=float, default=1.0)
+    ap.add_argument("--summary", help="write the results as JSON to this file (used by sim/test_demos.py)")
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
     ap.add_argument("--speed", type=float, default=1.0, help="viewer: sim seconds per real second (e.g. 4)")
     a = ap.parse_args()
@@ -139,6 +140,7 @@ def main():
         robot_out = io.StringIO()                                # the gait code's own prints
         com0 = world.d.subtree_com[world._trunk].copy()
         reached, closest = None, float("inf")
+        status, status_t, status_cm = "not reached", None, None
         if goal:
             g = (p0[0] + goal[0], p0[1] + goal[1])
             world.set_goal(*g, a.reach)
@@ -154,13 +156,16 @@ def main():
                         off = (math.degrees(math.atan2(g[1] - p[1], g[0] - p[0])) - yaw_now + 180) % 360 - 180
                         if abs(off) < 7:
                             reached = f"facing the goal ({off:+.0f} deg) at {world.d.time - t0:.0f} s"
+                            status, status_t = "facing", world.d.time - t0
                             break
                         continue
                     if d < a.reach:
                         reached = f"reached at {world.d.time - t0:.0f} s ({d*100:.0f} cm off)"
+                        status, status_t, status_cm = "reached", world.d.time - t0, d * 100
                         break
                     if closest < 2.5 * a.reach and d > closest + 0.02:   # going away again: passed it
                         reached = f"passed at {world.d.time - t0:.0f} s, closest {closest*100:.0f} cm (open loop, no steering)"
+                        status, status_t, status_cm = "passed", world.d.time - t0, closest * 100
                         break
                     closest = min(closest, d)
                 world.advance(1.0)                               # stand at the goal a moment
@@ -181,12 +186,22 @@ def main():
         print(f"goal ({goal[0]:+.2f}, {goal[1]:+.2f}) m: " + (reached or
               f"NOT reached in {world.d.time - t0:.0f} s, {math.hypot(p0[0] + goal[0] - p1[0], p0[1] + goal[1] - p1[1])*100:.0f} cm away"))
     sm = world.support_margins
+    tip = None
     if sm:
         import numpy as np
         tip = np.mean([m is None or m < 0 for _, m in sm]) * 100
         on = np.array([m for _, m in sm if m is not None]) * 100
         print(f"static stability: CoM outside support / <3 feet down {tip:.1f}% of the time; "
               f"min margin with >=3 feet down {on.min():+.2f} cm")
+    if a.summary:
+        import json
+        with open(a.summary, "w") as f:
+            json.dump({"gait": a.gait, "sim_time": world.d.time - t0, "unmapped_servo_writes": world.warnings,
+                       "servo_clamps": clamps, "dx_cm": dx * 100, "dy_cm": dy * 100, "dist_cm": dist * 100,
+                       "turned_deg": world.yaw_turned, "peak_tilt_deg": world.max_tilt, "final_height_cm": p1[2] * 100,
+                       "climb_cm": climb, "unstable_pct": tip,
+                       "goal": list(goal) if goal else None, "goal_status": status if goal else None,
+                       "goal_time": status_t if goal else None, "goal_miss_cm": status_cm if goal else None}, f, indent=1)
     if a.plot:
         r = world.save_trail_plot(a.plot, a.gait)
         print("path plot:", a.plot + (f" (best-fit turning radius {r:.0f} cm)" if r else ""))

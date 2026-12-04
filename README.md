@@ -109,6 +109,13 @@ Run:
 .venv/bin/python sim/teleop.py --terrain gravel --rough 6 --tall
 ```
 
+Regression tests: every demo above, run headless (about 15 s on 10 cores). Each one must reach its goal with no servo clamps or falls, within a time budget:
+
+```shell
+.venv/bin/python sim/test_demos.py            # all 22 cases; exit code 1 on a failure
+.venv/bin/python sim/test_demos.py -k creep   # only the matching cases
+```
+
 Terrains: flat, ramps (`--slope`), bumps / blocks / stairs / hill (`--rough CM --terrain ...`), and a 4 x 4 m gravel field (`--terrain gravel`). `run_gait.py --help` lists the options; `--video FILE` saves a video, `--plot FILE` a top-down path plot.
 
 ## Software Installation

@@ -63,6 +63,7 @@ def main():
     ap.add_argument("--speed", type=float, default=4.0, help="window: sim seconds per real second")
     ap.add_argument("--video", help="headless: save a video instead of opening a window")
     ap.add_argument("--video-speed", type=float, default=4.0, help="video plays this many times faster than real time")
+    ap.add_argument("--summary", help="write the results as JSON to this file (used by sim/test_demos.py)")
     ap.add_argument("--headless", action="store_true", help="no window, no video: just print the result")
     ap.add_argument("--shot", help="window: save its last frame (png)")
     a = ap.parse_args()
@@ -188,6 +189,14 @@ def main():
     gx, gy = goals[-1]
     print(f"ended at x {p[0]*100:+.1f} y {p[1]*100:+.1f} cm, {math.hypot(p[0]-gx, p[1]-gy)*100:.0f} cm from the "
           f"last goal (true position), heading {yaw:+.1f} deg" + (" [odometry navigation]" if a.odometry else ""))
+    if a.summary:
+        import json
+        with open(a.summary, "w") as f:
+            json.dump({"terrain": a.terrain, "rough_cm": a.rough, "seed": a.seed, "stance": stance,
+                       "goals": goals, "goal_times": reached, "goals_reached": len(reached),
+                       "sim_time": world.d.time, "cycles": len(log), "gaits": counts, "servo_clamps": clamps,
+                       "peak_tilt_deg": world.max_tilt, "end_xy_cm": [p[0] * 100, p[1] * 100],
+                       "end_miss_cm": math.hypot(p[0] - goals[-1][0], p[1] - goals[-1][1]) * 100}, f, indent=1)
     if win is not None:
         if a.shot:
             win.save_png(a.shot)
