@@ -225,11 +225,67 @@ def rough_heights(amp, seed, length, width=ROUGH_WIDTH, res=ROUGH_RES):
     return h
 
 
+ROUGH_STYLES = ("bumps", "blocks", "stairs", "hill")
+
+
+def blocks_heights(amp, seed, length, width=ROUGH_WIDTH, res=ROUGH_RES):
+    """Rubble: an irregular grid of flat-topped blocks (6-14 cm sides) of random height
+    0..amp, with sharp edges; the first 8 cm of the patch is flat."""
+    rng = np.random.default_rng(seed)
+    nx, ny = int(round(length / res)) + 1, int(round(width / res)) + 1
+    def cuts(n):
+        c = [0]
+        while c[-1] < n:
+            c.append(c[-1] + int(rng.integers(6, 15)))
+        return c
+    h = np.zeros((ny, nx))
+    cx, cy = cuts(nx), cuts(ny)
+    for i0, i1 in zip(cy, cy[1:]):
+        for j0, j1 in zip(cx, cx[1:]):
+            h[i0:i1, j0:j1] = rng.uniform(0, amp)
+    h[:, :8] = 0
+    return h
+
+
+def stairs_heights(rise, length, width=ROUGH_WIDTH, res=ROUGH_RES, tread=0.25, flights=None):
+    """Stairs up along +x: steps of `rise` m every `tread` m from 5 cm into the patch, and a
+    flat landing for the last 40 cm."""
+    nx, ny = int(round(length / res)) + 1, int(round(width / res)) + 1
+    x = np.linspace(0, length, nx)
+    n = np.clip(np.floor((x - 0.05) / tread) + 1, 0, None)
+    n = np.minimum(n, np.floor((length - 0.40 - 0.05) / tread) + 1)
+    return np.tile(n * rise, (ny, 1))
+
+
+def terrain_heights(style, amp, seed, length, slope=0.0):
+    """Height map (rows along y, columns along x) for a rough patch.  'hill' = smooth bumps of
+    `amp` on a ramp of `slope` degrees that rises over the whole patch."""
+    if style == "bumps":
+        return rough_heights(amp, seed, length)
+    if style == "blocks":
+        return blocks_heights(amp, seed, length)
+    if style == "stairs":
+        return stairs_heights(amp, length)
+    if style == "hill":
+        h = rough_heights(amp, seed, length)
+        x = np.linspace(0, length, h.shape[1])[None, :]
+        return h + x * np.tan(np.radians(slope))
+    raise ValueError(style)
+
+
+def _rough_spec(terrain):
+    """("rough", height m, seed, start_x, length[, style[, slope deg]])"""
+    _, amp, seed, x0, length, *rest = terrain
+    style = rest[0] if rest else "bumps"
+    slope = rest[1] if len(rest) > 1 else 0.0
+    return amp, seed, x0, length, style, slope
+
+
 def _terrain_assets(terrain):
     if not terrain or terrain[0] != "rough":
         return ""
-    _, amp, seed, x0, length = terrain
-    h = rough_heights(amp, seed, length)
+    amp, seed, x0, length, style, slope = _rough_spec(terrain)
+    h = terrain_heights(style, amp, seed, length, slope)
     # the patch sits 1 mm below the floor (its flat parts would z-fight with it): store h + 1 mm
     top = h.max() + 0.001
     elev = " ".join(f"{v:.4f}" for v in ((h + 0.001) / top).ravel())
@@ -242,12 +298,14 @@ def _terrain_assets(terrain):
 def _terrain_xml(terrain):
     """Optional terrain, ahead of the robot along +x (the walking direction):
       ("ramp", slope_deg, start_x m, length m): a ramp up, then a flat top 1 m long
-      ("rough", bump height m, seed, start_x m, length m): a patch of random smooth bumps,
-          ROUGH_WIDTH wide (rough_heights)."""
+      ("rough", height m, seed, start_x m, length m[, style[, slope deg]]): a heightfield
+          patch ROUGH_WIDTH wide; style (terrain_heights) = bumps (smooth mounds, the
+          default) | blocks (sharp-edged rubble) | stairs (height = step rise) | hill
+          (bumps on a ramp of `slope` deg)."""
     if not terrain:
         return ""
     if terrain[0] == "rough":
-        _, amp, seed, x0, length = terrain
+        amp, seed, x0, length, style, slope = _rough_spec(terrain)
         return (f'\n    <geom name="rough" type="hfield" hfield="rough" pos="{x0 + length / 2:.4f} 0 -0.001" '
                 'friction="1 .005 .0001" contype="1" conaffinity="1" material="rough"/>')
     kind, deg, x0, length = terrain

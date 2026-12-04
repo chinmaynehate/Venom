@@ -3,6 +3,7 @@
   .venv/bin/python sim/teleop.py                      # flat floor, 3x speed
   .venv/bin/python sim/teleop.py --speed 5 --slope 10 --on-slope
   .venv/bin/python sim/teleop.py --rough 2                # bumpy ground ahead
+  .venv/bin/python sim/teleop.py --terrain blocks --rough 4   # rubble; also stairs, hill
 
 Keys (hold; a short tap runs one gait cycle):
   W           creep forward                  Shift+W    trot forward
@@ -11,6 +12,8 @@ Keys (hold; a short tap runs one gait cycle):
   A / D       sideways creep left / right (CreepSide)
   Q / E       spot rotate left / right (SpotRotate)
   L           slope levelling on / off (Quadruped.levelBody, from the IMU)
+  H           tall stance on / off (creep stance z -17 -> -19: 5 cm foot lift, for stairs and
+              rubble; less stable on slopes)
   + / -       sim speed up / down          R  reset      T  trail on/off      C  clear trail
   mouse       left-drag orbit, right-drag pan, scroll zoom              Esc  quit
 
@@ -29,7 +32,8 @@ sys.path.insert(0, os.path.dirname(__file__))
 import hw_sim
 
 HELP = ("W creep   Shift+W trot   W+A/W+D turn   S back\n"
-        "A/D sideways   Q/E spot rotate   L levelling   +/- speed\n"
+        "A/D sideways   Q/E spot rotate   L levelling   H tall stance\n"
+        "+/- speed   "
         "R reset   T trail   C clear trail   Esc quit")
 
 
@@ -90,6 +94,7 @@ class GameWindow:
         self.events = []             # 'reset', 'clear'
         self.status = ""
         self.level_text = "off"
+        self.stance_text = ""
         self._next_render = 0.0
         self._mouse = None
         glfw.set_key_callback(self.win, self._on_key)
@@ -153,6 +158,8 @@ class GameWindow:
             self.events.append("reset")
         elif key == g.KEY_L:
             self.events.append("level")
+        elif key == g.KEY_H:
+            self.events.append("stance")
         elif key == g.KEY_T:
             w.show_trail = not w.show_trail
         elif key == g.KEY_C:
@@ -184,8 +191,8 @@ class GameWindow:
             w.draw_trail(self.scn, max_segments=400)
         mujoco.mjr_render(vp, self.scn, self.ctx)
         p, yaw, roll, pitch = w.trunk_pose()
-        left = "Gait\nLevelling\nSpeed\nSim time\nPosition\nHeading\nTilt"
-        right = (f"{self.status}\n{self.level_text}\n{w.time_scale:.2g}x\n{w.d.time:.1f} s\n"
+        left = "Gait\nLevelling\nStance\nSpeed\nSim time\nPosition\nHeading\nTilt"
+        right = (f"{self.status}\n{self.level_text}\n{self.stance_text}\n{w.time_scale:.2g}x\n{w.d.time:.1f} s\n"
                  f"x {p[0]*100:+.0f} cm, y {p[1]*100:+.0f} cm\n{yaw:+.0f} deg\n"
                  f"roll {roll:+.0f}, pitch {pitch:+.0f} deg")
         mujoco.mjr_overlay(mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT, vp, left, right, self.ctx)
@@ -221,9 +228,13 @@ def main():
     ap.add_argument("--speed", type=float, default=3.0, help="sim seconds per real second")
     ap.add_argument("--slope", type=float, help="ramp of this many degrees ahead (+x)")
     ap.add_argument("--on-slope", action="store_true", help="start on the ramp")
-    ap.add_argument("--rough", type=float, help="bumpy ground ahead: bump height in cm (e.g. 2)")
-    ap.add_argument("--seed", type=int, default=1, help="--rough: which random bump layout")
+    ap.add_argument("--rough", type=float, help="rough ground ahead: height in cm (bump / block height, stair rise)")
+    ap.add_argument("--terrain", default="bumps", choices=["bumps", "blocks", "stairs", "hill"],
+                    help="--rough style: smooth bumps, sharp-edged blocks, stairs, or bumps on a hill")
+    ap.add_argument("--hill-slope", type=float, default=10.0, help="--terrain hill: slope in degrees")
+    ap.add_argument("--seed", type=int, default=1, help="--rough: which random layout")
     ap.add_argument("--level", action="store_true", help="start with slope levelling on")
+    ap.add_argument("--tall", action="store_true", help="start in the tall stance (H)")
     ap.add_argument("--script", help="headless: scripted keys, e.g. 'w:8,wd:8,q:6,a:6,s:5'")
     ap.add_argument("--video", help="with --script: save a video")
     ap.add_argument("--shot", help="with --script: show the game window too, save its last frame (png)")
@@ -237,7 +248,7 @@ def main():
             start_z += 0.30 * math.tan(math.radians(a.slope)); pitch = a.slope
         terrain = ("ramp", a.slope, x0, length)
     if a.rough:
-        terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0)
+        terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0, a.terrain, a.hill_slope)   # 2 m patch from 25 cm ahead
     world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     win = None if (a.script and not a.shot) else GameWindow(world)
     if win is not None:
@@ -261,12 +272,16 @@ def main():
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
         venom.slopeLevelling = a.level
+        NORMAL_Z, TALL_Z = venom.creep.DEFAULT_Z, -19
+        LIFT_Z = [leg.Z_STEP_UP_HEIGHT for leg in venom.Legs]
+        if a.tall:
+            venom.creep.DEFAULT_Z = TALL_Z
 
         def reset():
             mujoco.mj_resetData(world.m, world.d)
             venom.levelPitch = venom.levelRoll = 0.0
             venom.go2CreepStartPosition()
-            world.snap_to_ctrl(start_z, pitch)
+            world.snap_to_ctrl(start_z + (NORMAL_Z - venom.creep.DEFAULT_Z) / 100, pitch)
             world.reset_trail()
 
         reset()
@@ -286,9 +301,18 @@ def main():
                             venom.slopeLevelling = not venom.slopeLevelling
                             if not venom.slopeLevelling:
                                 venom.levelPitch = venom.levelRoll = 0.0
+                                for leg, z in zip(venom.Legs, LIFT_Z):    # levelBody moved the lift heights
+                                    leg.Z_STEP_UP_HEIGHT = z
                                 venom.go2CreepStartPosition(); world.advance(0.3)
+                        if ui.events.count("stance") % 2:
+                            venom.creep.DEFAULT_Z = NORMAL_Z if venom.creep.DEFAULT_Z == TALL_Z else TALL_Z
+                            status("changing stance")
+                            venom.go2CreepStartPosition(); world.advance(0.5); family = "creep"
                         ui.events.clear()
                     if win is not None:
+                        tall = venom.creep.DEFAULT_Z == TALL_Z
+                        win.stance_text = (f"{'tall' if tall else 'normal'} (z {venom.creep.DEFAULT_Z:g} cm, "
+                                           f"{LIFT_Z[0] - venom.creep.DEFAULT_Z:g} cm lift)")
                         win.level_text = (f"on  (body {venom.levelPitch:+.0f} pitch, {venom.levelRoll:+.0f} roll)"
                                           if venom.slopeLevelling else "off")
                     gait = choose(ui.keys_for_next_cycle())

@@ -13,6 +13,8 @@ Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on 
   .venv/bin/mjpython sim/run_gait.py --gait creep --slope 10 --on-slope --view  # start on the ramp
   .venv/bin/python sim/run_gait.py --gait creep --slope 15 --on-slope --level   # IMU slope levelling
   .venv/bin/python sim/run_gait.py --gait creep_dyn --rough 2 --seconds 60   # 2 cm bumps ahead
+  .venv/bin/python sim/run_gait.py --gait creep --terrain stairs --rough 3     # also blocks, hill
+  .venv/bin/python sim/run_gait.py --gait creep --terrain stairs --rough 4 --stance -19   # tall stance
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -32,8 +34,12 @@ def main():
     ap.add_argument("--slope", type=float, help="put a ramp of this many degrees ahead of the robot")
     ap.add_argument("--slope-start", type=float, default=0.35, help="ramp foot, metres ahead of the start")
     ap.add_argument("--slope-length", type=float, default=1.0, help="ramp length along the incline, metres")
-    ap.add_argument("--rough", type=float, help="bumpy ground ahead: bump height in cm (e.g. 2)")
-    ap.add_argument("--seed", type=int, default=1, help="--rough: which random bump layout")
+    ap.add_argument("--rough", type=float, help="rough ground ahead: height in cm (bump / block height, stair rise)")
+    ap.add_argument("--terrain", default="bumps", choices=["bumps", "blocks", "stairs", "hill"],
+                    help="--rough style: smooth bumps, sharp-edged blocks, stairs, or bumps on a hill")
+    ap.add_argument("--hill-slope", type=float, default=10.0, help="--terrain hill: slope in degrees")
+    ap.add_argument("--seed", type=int, default=1, help="--rough: which random layout")
+    ap.add_argument("--stance", type=float, help="creep stance height z in cm (code: -17); e.g. -19 lifts the feet 5 cm, for stairs / rubble")
     ap.add_argument("--level", action="store_true", help="slope levelling on (Quadruped.levelBody from the IMU)")
     ap.add_argument("--on-slope", action="store_true", help="start already on the ramp, tilted with it")
     ap.add_argument("--settle", type=float, default=1.0)
@@ -51,12 +57,12 @@ def main():
         start_pitch = a.slope
     terrain = ("ramp", a.slope, a.slope_start, a.slope_length) if a.slope else None
     if a.rough:
-        terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0)       # 2 m patch from 25 cm ahead
+        terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0, a.terrain, a.hill_slope)   # 2 m patch from 25 cm ahead
     world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     world.show_trail = not a.no_trail
     if a.video and a.overview:
         world.cam.distance, world.cam.elevation = 1.5, -55
-    elif a.video and a.slope:                                # side view, so the incline shows
+    elif a.video and (a.slope or (a.rough and a.terrain in ("stairs", "hill"))):   # side view: the climb shows
         world.cam.distance, world.cam.azimuth, world.cam.elevation = 1.2, 90, -12
     if a.view:
         import mujoco.viewer
@@ -81,6 +87,9 @@ def main():
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
         venom.slopeLevelling = a.level
+        if a.stance:
+            start_z += (venom.creep.DEFAULT_Z - a.stance) / 100
+            venom.creep.DEFAULT_Z = a.stance
         venom.go2CreepStartPosition()
         world.snap_to_ctrl(start_z, start_pitch)
         world.advance(a.settle)
