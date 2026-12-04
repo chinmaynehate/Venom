@@ -24,8 +24,13 @@ def mode_ids(k):
 def needs_creep_stance(prev, new):
     """The creep-family gaits start from the creep stance; spot rotate / sideways start from the
     creep's foot record, which a trot does not keep.  So go through go2CreepStartPosition()
-    after a trot, and into creep from a spot rotate or a sideways creep."""
-    return (prev == "trot" and new != "trot") or (new == "creep" and prev in ("spot", "side"))
+    after a trot, into creep from a spot rotate or a sideways creep, and into a spot rotate or a
+    sideways creep from any other gait family: those push all four feet back a quarter stride
+    before the furthest-behind ones step, and from some stances (e.g. after a left creep turn,
+    into a right spot rotate) that drives leg A's hip servo, which has ~20 deg of travel towards
+    -y, past its stop.  Switching direction within a spot rotate / sideways creep is fine."""
+    return ((prev == "trot" and new != "trot") or (new == "creep" and prev in ("spot", "side"))
+            or (new in ("spot", "side") and prev != new))
 
 
 class SimWindow:

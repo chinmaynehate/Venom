@@ -12,7 +12,7 @@ Servo -> joint mapping inverts pwmServo.writeAngle (raw = ik*dir + fixed):
     ik_angle = (raw - fixed) * dir ;  knee joint = ik_angle - 90   (getInverse adds +90 for the knee servo)
 The dir / fixed values are read from the Leg objects that Quadruped.setParams configured.
 """
-import sys, types, time as _time, math, contextlib
+import sys, types, io, time as _time, math, contextlib
 import numpy as np
 import mujoco
 import hw_stub, venom_model as vm, servo_spec as sv
@@ -40,9 +40,54 @@ class FakeServoKit:
         self.servo = [_Servo(self, c) for c in range(channels)]
 
 
+class IMUModel:
+    """The robot's IMU as Core/IMU.py reads it: an MPU-9250 (RTIMULib.ini IMUType=7) at 80 Hz,
+    fused by RTIMULib (RTQF, slerp power 0.02) in a background thread that keeps the latest
+    (yaw, pitch, roll).  Modelled as: samples every 1/RATE s; each reading is LAG s old (one
+    sample plus the sensor's ~40 Hz low-pass filter); white noise on each angle; a slowly
+    wandering pitch / roll bias (accelerometer offsets, temperature; std BIAS_SD, correlation
+    time BIAS_TAU); and yaw drift (gyro integration, the compass near the servo motors) as a
+    random walk.  Noise is seeded: a run is repeatable.  The defaults are datasheet-level
+    estimates; measure them on the robot (log IMU.read() standing still) and adjust."""
+    RATE = 80.0                 # Hz
+    LAG = 0.025                 # s
+    NOISE = (0.3, 0.15, 0.15)   # deg (1 sd), yaw / pitch / roll
+    BIAS_SD = 0.3               # deg, pitch / roll bias
+    BIAS_TAU = 30.0             # s
+    YAW_DRIFT = 1.0             # deg per sqrt(minute): random-walk yaw drift
+
+    def __init__(self, seed=0):
+        self.rng = np.random.default_rng(seed)
+        self.bias = np.zeros(3)
+        self.samples = []       # (time, yaw, pitch, roll) delivered after LAG
+        self.next_t = 0.0
+
+    def reset(self, t, true_ypr):
+        self.samples = [(t - 1.0, *true_ypr)]
+        self.next_t = t
+
+    def sample(self, t, true_ypr):
+        dt = 1.0 / self.RATE
+        a = math.exp(-dt / self.BIAS_TAU)                   # Ornstein-Uhlenbeck pitch / roll bias
+        self.bias[1:] = a * self.bias[1:] + self.BIAS_SD * math.sqrt(1 - a * a) * self.rng.standard_normal(2)
+        self.bias[0] += self.YAW_DRIFT * math.sqrt(dt / 60.0) * self.rng.standard_normal()
+        v = np.array(true_ypr) + self.bias + np.array(self.NOISE) * self.rng.standard_normal(3)
+        v[0] = (v[0] + 180) % 360 - 180
+        self.samples.append((t, *v))
+        if len(self.samples) > 64:
+            del self.samples[:-16]
+        self.next_t = t + dt
+
+    def read(self, now):
+        for s in reversed(self.samples):
+            if s[0] <= now - self.LAG:
+                return tuple(float(x) for x in s[1:])
+        return tuple(float(x) for x in self.samples[0][1:])
+
+
 class SimWorld:
     def __init__(self, record=None, fps=30, size=(960, 540), start_height=0.19, electronics_xy=(0.0, 0.0),
-                 terrain=None):
+                 terrain=None, imu="realistic", imu_seed=0):
         self.m = vm.load(start_height, electronics_xy, terrain)
         self.d = mujoco.MjData(self.m)
         self.dt = self.m.opt.timestep
@@ -52,6 +97,7 @@ class SimWorld:
         self.t_limit = None
         self.warnings = 0
         self.max_tilt = 0.0              # peak |roll| or |pitch| in degrees
+        self.imu = IMUModel(imu_seed) if imu == "realistic" else None    # None: ideal IMU (true angles, no lag)
         self.yaw_turned, self._last_yaw = 0.0, None   # accumulated heading change (deg, + = left)
         self.trail = []                  # (t, x, y, z, yaw deg) of the whole-body CoM: drawn in 3D
         self.show_trail = True
@@ -74,6 +120,8 @@ class SimWorld:
             self.cam.distance, self.cam.azimuth, self.cam.elevation = 0.62, 150, -16
         self._act = {n: mujoco.mj_name2id(self.m, mujoco.mjtObj.mjOBJ_ACTUATOR, n)
                      for n in [f"{j}_{l}" for l in vm.LEG_NAMES for j in ("yaw", "femur", "knee")]}
+        if self.imu is not None:
+            self.imu.reset(self.d.time, self._true_ypr())
 
     # ---- binding: figure out which (kit, channel) is which joint from the live Quadruped ----
     def bind(self, quad):
@@ -102,6 +150,8 @@ class SimWorld:
         h = -math.radians(pitch_deg) / 2                  # rotation about +y by -pitch: nose up
         self.d.qpos[3:7] = [math.cos(h), 0, math.sin(h), 0]
         mujoco.mj_forward(self.m, self.d)
+        if self.imu is not None:
+            self.imu.reset(self.d.time, self._true_ypr())
 
     def advance(self, seconds):
         n = max(1, int(round(seconds / self.dt)))
@@ -114,6 +164,8 @@ class SimWorld:
             self.d.ctrl[:] += np.clip(self.cmd - self.d.ctrl, -step, step)
             mujoco.mj_step(self.m, self.d)
             self._substep += 1
+            if self.imu is not None and self.d.time >= self.imu.next_t:
+                self.imu.sample(self.d.time, self._true_ypr())
             if self._substep % 5 == 0:
                 self._track_support()
             if self._substep % 10 == 0:
@@ -299,10 +351,16 @@ class SimWorld:
         imageio.mimsave(path, self.frames, fps=self.fps, macro_block_size=1)
 
     # ---- state ----
-    def imu_read(self):
-        """What Core/IMU.read() returns on the robot: (yaw, pitch, roll) in degrees."""
+    def _true_ypr(self):
         _, yaw, roll, pitch = self.trunk_pose()
         return yaw, pitch, roll
+
+    def imu_read(self):
+        """What Core/IMU.read() returns on the robot: (yaw, pitch, roll) in degrees, from the
+        IMU model (noise, bias, lag; see IMUModel), or the true angles with imu="ideal"."""
+        if self.imu is None:
+            return self._true_ypr()
+        return self.imu.read(self.d.time)
 
     def trunk_pose(self):
         w, x, y, z = self.d.qpos[3:7]
@@ -332,6 +390,9 @@ def install(world):
     for p in (os.path.join(hw_stub_paths, "Core"), hw_stub_paths):
         p = os.path.abspath(p)
         if p not in sys.path: sys.path.insert(0, p)
+    import constants                             # open the (fake) servo boards now, quietly
+    with contextlib.redirect_stdout(io.StringIO()):
+        constants.initHardware()
     import IMU                                   # the robot's IMU module (its RTIMU thread is never started)
     real_read, IMU.read = IMU.read, world.imu_read
     import builtins

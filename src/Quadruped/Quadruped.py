@@ -1,8 +1,11 @@
-import sys
-sys.path.insert(0, "Core")
-sys.path.insert(0, "unit_Tests")
+import sys, os
+_HERE = os.path.dirname(os.path.abspath(__file__))     # imports work from any working directory
+for _p in (_HERE, os.path.join(_HERE, "Core"), os.path.join(_HERE, "unit_Tests")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 from constants import *
+import constants
 import pwmServo as servo
 import kinematics as ik
 import time
@@ -44,10 +47,11 @@ class Quadruped:
         for i in range(0,4):
                 self.Legs[i].setParams(dirParams[i*3:i*3+3],fixedPtsParams[i*3:i*3+3])
         
-        self.Legs[A].setKit(kit2)
-        self.Legs[B].setKit(kit2)
-        self.Legs[C].setKit(kit1)
-        self.Legs[D].setKit(kit1)
+        constants.initHardware()        # open the servo boards on first use
+        self.Legs[A].setKit(constants.kit2)
+        self.Legs[B].setKit(constants.kit2)
+        self.Legs[C].setKit(constants.kit1)
+        self.Legs[D].setKit(constants.kit1)
 
 
 
@@ -104,203 +108,90 @@ class Quadruped:
         self.Legs[C].z=self.creep.DEFAULT_Z
         self.Legs[D].z=self.creep.DEFAULT_Z
 
-    def Trot(self,diffFactor=None,direction=1):
-        
-        if diffFactor!=None:
-            if diffFactor>=0:       #Turn Right
-                left_Y_MAX = self.trot.Y_MAX
-                left_Y_MIN = self.trot.Y_MIN
-                right_Y_MAX = self.trot.Y_MAX*(1.0-diffFactor)/2
-                right_Y_MIN = self.trot.Y_MIN*(1.0-diffFactor)/2    
-            else:                   #Turn Left
-                left_Y_MAX = self.trot.Y_MAX*(1.0+diffFactor)/2
-                left_Y_MIN = self.trot.Y_MIN*(1.0+diffFactor)/2
-                right_Y_MAX = self.trot.Y_MAX
-                right_Y_MIN = self.trot.Y_MIN
-        else:
-            left_Y_MAX = self.trot.Y_MAX
-            left_Y_MIN = self.trot.Y_MIN
-            right_Y_MAX = self.trot.Y_MAX
-            right_Y_MIN = self.trot.Y_MIN
+    def strideRanges(self,Y_MAX,Y_MIN,diffFactor=None):
+        # Foot range (y from, y to) of the left and right legs for Creep / Trot.  diffFactor
+        # turns by shortening one side's stride: > 0 the right side's, < 0 the left side's.
+        # Returns left_Y_MAX, left_Y_MIN, right_Y_MAX, right_Y_MIN.
+        if diffFactor==None:
+            return Y_MAX, Y_MIN, Y_MAX, Y_MIN
+        if diffFactor>=0:       #Turn Right
+            return Y_MAX, Y_MIN, Y_MAX*(1.0-diffFactor)/2, Y_MIN*(1.0-diffFactor)/2
+        #Turn Left
+        return Y_MAX*(1.0+diffFactor)/2, Y_MIN*(1.0+diffFactor)/2, Y_MAX, Y_MIN
 
-        
+    def Trot(self,diffFactor=None,direction=1):
+        left_Y_MAX,left_Y_MIN,right_Y_MAX,right_Y_MIN = self.strideRanges(self.trot.Y_MAX,self.trot.Y_MIN,diffFactor)
+
         if direction <0:        # Change the Direction of Motion 
             # Swap the right_Y and Left Y
             right_Y_MAX,right_Y_MIN = right_Y_MIN,right_Y_MAX
             left_Y_MAX,left_Y_MIN = left_Y_MIN,left_Y_MAX
 
-
         # Step 1 - Step Leg B And D Forward and PushBack Leg A and C Back
-            # 1.Pickup the Leg
-
-        self.Legs[B].setLegPos(self.trot.DEFAULT_X,right_Y_MIN,self.trot.Z_STEP_UP_HEIGHT)
-        self.Legs[D].setLegPos(self.trot.DEFAULT_X,-left_Y_MAX,self.trot.Z_STEP_UP_HEIGHT)
-
-        time.sleep(self.trot.trotDelay)
-        
-            # 1.Rotate Top
-        self.Legs[B].setLegPos(self.trot.DEFAULT_X,right_Y_MAX,self.trot.Z_STEP_UP_HEIGHT)
-        self.Legs[D].setLegPos(self.trot.DEFAULT_X,-left_Y_MIN,self.trot.Z_STEP_UP_HEIGHT)
-
-        self.Legs[A].setLegPos(self.trot.DEFAULT_X,left_Y_MIN,self.trot.DEFAULT_Z)
-        self.Legs[C].setLegPos(self.trot.DEFAULT_X,-right_Y_MAX,self.trot.DEFAULT_Z)
-
-        time.sleep(self.trot.trotDelay)
-        
-            # 1.Drop Down the Leg
-        self.Legs[B].setLegPos(self.trot.DEFAULT_X,right_Y_MAX,self.trot.DEFAULT_Z)
-        self.Legs[D].setLegPos(self.trot.DEFAULT_X,-left_Y_MIN,self.trot.DEFAULT_Z)
-        time.sleep(self.trot.trotDelay)
-        
-
+        self.trotHalf(swing=[(B,right_Y_MIN,right_Y_MAX),(D,-left_Y_MAX,-left_Y_MIN)],
+                      push=[(A,left_Y_MIN),(C,-right_Y_MAX)])
         # Step 2 - Step Leg A And C Forward and PushBack Leg B and D Back
-        
-            # 2.Pickup the Leg
-        self.Legs[A].setLegPos(self.trot.DEFAULT_X,left_Y_MIN,self.trot.Z_STEP_UP_HEIGHT)
-        self.Legs[C].setLegPos(self.trot.DEFAULT_X,-right_Y_MAX,self.trot.Z_STEP_UP_HEIGHT)
+        self.trotHalf(swing=[(A,left_Y_MIN,left_Y_MAX),(C,-right_Y_MAX,-right_Y_MIN)],
+                      push=[(B,right_Y_MIN),(D,-left_Y_MAX)])
 
-        time.sleep(self.trot.trotDelay)
-            # 2.Rotate Top
-        self.Legs[A].setLegPos(self.trot.DEFAULT_X,left_Y_MAX,self.trot.Z_STEP_UP_HEIGHT)
-        self.Legs[C].setLegPos(self.trot.DEFAULT_X,-right_Y_MIN,self.trot.Z_STEP_UP_HEIGHT)
+    def trotHalf(self,swing,push):
+        # Half a trot cycle: the swing pair [(leg, from_y, to_y)] steps forward while the other
+        # pair [(leg, y)] pushes back.
+        t = self.trot
+        for n,from_y,to_y in swing:         # Pickup the Leg
+            self.Legs[n].setLegPos(t.DEFAULT_X,from_y,t.Z_STEP_UP_HEIGHT)
+        time.sleep(t.trotDelay)
+        for n,from_y,to_y in swing:         # Rotate Top
+            self.Legs[n].setLegPos(t.DEFAULT_X,to_y,t.Z_STEP_UP_HEIGHT)
+        for n,y in push:                    # Push the other pair back
+            self.Legs[n].setLegPos(t.DEFAULT_X,y,t.DEFAULT_Z)
+        time.sleep(t.trotDelay)
+        for n,from_y,to_y in swing:         # Drop Down the Leg
+            self.Legs[n].setLegPos(t.DEFAULT_X,to_y,t.DEFAULT_Z)
+        time.sleep(t.trotDelay)
 
-        self.Legs[B].setLegPos(self.trot.DEFAULT_X,right_Y_MIN,self.trot.DEFAULT_Z)
-        self.Legs[D].setLegPos(self.trot.DEFAULT_X,-left_Y_MAX,self.trot.DEFAULT_Z)
-
-        time.sleep(self.trot.trotDelay)
-        
-            # 2.Drop Down the Leg
-        self.Legs[A].setLegPos(self.trot.DEFAULT_X,left_Y_MAX,self.trot.DEFAULT_Z)
-        self.Legs[C].setLegPos(self.trot.DEFAULT_X,-right_Y_MIN,self.trot.DEFAULT_Z)
-
-        time.sleep(self.trot.trotDelay)
-
-
-    def Creep(self,diffFactor=None):
-       
-        if diffFactor==None:
-            left_Y_MAX=self.creep.Y_MAX
-            left_Y_MIN=self.creep.Y_MIN
-            right_Y_MAX=self.creep.Y_MAX
-            right_Y_MIN=self.creep.Y_MIN
-        else:
-            if diffFactor>=0:       #Turn Right
-                left_Y_MAX=self.creep.Y_MAX
-                left_Y_MIN=self.creep.Y_MIN
-                right_Y_MAX=self.creep.Y_MAX*(1.0-diffFactor)/2
-                right_Y_MIN=self.creep.Y_MIN*(1.0-diffFactor)/2
-            else:                   #Turn Left
-                left_Y_MAX=self.creep.Y_MAX*(1.0+diffFactor)/2
-                left_Y_MIN=self.creep.Y_MIN*(1.0+diffFactor)/2
-                right_Y_MAX=self.creep.Y_MAX
-                right_Y_MIN=self.creep.Y_MIN
-
-        
-        # Step 2.1 - Step Leg A Forward
-        # input("Step A Forward")
-        self.Legs[A].StepInY(left_Y_MIN,left_Y_MAX)
-        self.creep.currentYa = left_Y_MAX
+    def creepSequence(self,swing,shift):
+        # The creep's leg order and pauses, shared by Creep, Creep_w_bump and CreepTurn:
+        # step leg A forward, shift the body, step C and D, shift again, step B.
+        # swing(n) steps leg n forward (and records its new y); shift() moves the body forward.
+        swing(A)
         time.sleep(0.1)
-        
-        # input("Press Any Key to PushBack1")
-        # Step 1.2 - Push Forward
-        self.stanceBackward(self.creep.totalShiftSize,diffFactor)
-        
-
+        shift()
         time.sleep(0.1)
-        # Step 3 - Step Leg C Forward
-        # input("Step C Forward")
-        self.Legs[C].StepInY(-right_Y_MAX,-right_Y_MIN)
-        self.creep.currentYc = -right_Y_MIN
-
+        swing(C)
         time.sleep(0.1)
-
-        # Step 2 - Step Leg D Forward
-        # input("Step D Forward")
-        self.Legs[D].StepInY(left_Y_MIN,left_Y_MAX)
-        self.creep.currentYd = left_Y_MAX
-
+        swing(D)
         time.sleep(0.1)
-
-        # input("Press Any Key to PushBack2")
-        # Step 2.2 - Push Forward
-        self.stanceBackward(self.creep.totalShiftSize,diffFactor)
+        shift()
         time.sleep(0.1)     # let the body shift over A,C,D before B lifts (else it tips toward B)
-
-
-        # Step 1 - Step Leg B Forward
-        # input("Step B Forward")
-        self.Legs[B].StepInY(-right_Y_MAX,-right_Y_MIN)
-        self.creep.currentYb = -right_Y_MIN
-
+        swing(B)
         time.sleep(0.1)
 
+    def setCreepY(self,n,y):
+        setattr(self.creep, ("currentYa","currentYb","currentYc","currentYd")[n], y)
 
+    def getCreepY(self,n):
+        return getattr(self.creep, ("currentYa","currentYb","currentYc","currentYd")[n])
+
+    def Creep(self,diffFactor=None,feedback=False):
+        # Static creep gait, one leg at a time.  feedback=True (CREEP_DYN, Creep_w_bump): each
+        # foot finds the ground with the IMU (Leg.StepInY_feedback), and the body height is held.
+        left_Y_MAX,left_Y_MIN,right_Y_MAX,right_Y_MIN = self.strideRanges(self.creep.Y_MAX,self.creep.Y_MIN,diffFactor)
+        stride = {A:(left_Y_MIN,left_Y_MAX), D:(left_Y_MIN,left_Y_MAX),
+                  B:(-right_Y_MAX,-right_Y_MIN), C:(-right_Y_MAX,-right_Y_MIN)}
+        def swing(n):
+            if feedback:
+                self.Legs[n].StepInY_feedback(*stride[n])
+            else:
+                self.Legs[n].StepInY(*stride[n])
+            self.setCreepY(n,stride[n][1])
+            if feedback:
+                self.holdBodyHeight()
+        self.creepSequence(swing, lambda: self.stanceBackward(self.creep.totalShiftSize,diffFactor))
 
     def Creep_w_bump(self,diffFactor=None):
-       
-        if diffFactor==None:
-            left_Y_MAX=self.creep.Y_MAX
-            left_Y_MIN=self.creep.Y_MIN
-            right_Y_MAX=self.creep.Y_MAX
-            right_Y_MIN=self.creep.Y_MIN
-        else:
-            if diffFactor>=0:       #Turn Right
-                left_Y_MAX=self.creep.Y_MAX
-                left_Y_MIN=self.creep.Y_MIN
-                right_Y_MAX=self.creep.Y_MAX*(1.0-diffFactor)/2
-                right_Y_MIN=self.creep.Y_MIN*(1.0-diffFactor)/2
-            else:                   #Turn Left
-                left_Y_MAX=self.creep.Y_MAX*(1.0+diffFactor)/2
-                left_Y_MIN=self.creep.Y_MIN*(1.0+diffFactor)/2
-                right_Y_MAX=self.creep.Y_MAX
-                right_Y_MIN=self.creep.Y_MIN
-
-        
-        # Step 2.1 - Step Leg A Forward
-        # input("Step A Forward")
-        self.Legs[A].StepInY_feedback(left_Y_MIN,left_Y_MAX)
-        self.creep.currentYa = left_Y_MAX
-        self.holdBodyHeight()
-        time.sleep(0.1)
-        
-        # input("Press Any Key to PushBack1")
-        # Step 1.2 - Push Forward
-        self.stanceBackward(self.creep.totalShiftSize,diffFactor)
-        
-
-        time.sleep(0.1)
-        # Step 3 - Step Leg C Forward
-        # input("Step C Forward")
-        self.Legs[C].StepInY_feedback(-right_Y_MAX,-right_Y_MIN)
-        self.creep.currentYc = -right_Y_MIN
-        self.holdBodyHeight()
-
-        time.sleep(0.1)
-
-        # Step 2 - Step Leg D Forward
-        # input("Step D Forward")
-        self.Legs[D].StepInY_feedback(left_Y_MIN,left_Y_MAX)
-        self.creep.currentYd = left_Y_MAX
-        self.holdBodyHeight()
-
-        time.sleep(0.1)
-
-        # input("Press Any Key to PushBack2")
-        # Step 2.2 - Push Forward
-        self.stanceBackward(self.creep.totalShiftSize,diffFactor)
-        time.sleep(0.1)     # let the body shift over A,C,D before B lifts (else it tips toward B)
-
-
-        # Step 1 - Step Leg B Forward
-        # input("Step B Forward")
-        self.Legs[B].StepInY_feedback(-right_Y_MAX,-right_Y_MIN)
-        self.creep.currentYb = -right_Y_MIN
-        self.holdBodyHeight()
-
-        time.sleep(0.1)
-        
-    
+        # CREEP_DYN: the creep with touch-down feedback on every foot
+        self.Creep(diffFactor,feedback=True)
 
     def holdBodyHeight(self):
         # CREEP_DYN: each leg's stance height comes from its own touch-down, so on its own the
@@ -343,21 +234,8 @@ class Quadruped:
             k = cycle.index(min(cycle, key=lambda n:self.spotRotateTheta[n]))
             self.spotRotateOrder = cycle[k:]+cycle[:k]
             self.spotRotateDirection = direction
-        quarter = (self.spotRotate.Y_MAX-self.spotRotate.Y_MIN)/4
-        for n in self.spotRotateOrder:
-            # Step the leg forward along the turn
-            self.Legs[n].StepInY(self.spotRotateLegY(n,self.spotRotateTheta[n],direction),
-                                 self.spotRotateLegY(n,self.spotRotate.Y_MAX,direction))
-            self.spotRotateTheta[n] = self.spotRotate.Y_MAX
-            time.sleep(0.1)
-            # All four feet push back a quarter stride: the body turns
-            for m in (A,B,C,D):
-                self.spotRotateTheta[m] -= quarter
-                self.Legs[m].setLegPos(self.creep.DEFAULT_X, self.spotRotateLegY(m,self.spotRotateTheta[m],direction), self.Legs[m].z)
-            time.sleep(0.1)
-        # Keep the creep's record of the feet current, so a creep can follow a spot rotate
-        self.creep.currentYa, self.creep.currentYb, self.creep.currentYc, self.creep.currentYd = \
-            [self.spotRotateLegY(n,self.spotRotateTheta[n],direction) for n in (A,B,C,D)]
+        sign = {n:self.spotRotateLegY(n,1,direction) for n in (A,B,C,D)}
+        self.quarterPushCycle(self.spotRotateOrder, sign, self.spotRotateTheta, self.spotRotate.Y_MIN, self.spotRotate.Y_MAX)
 
     def CreepTurn(self,diffFactor):
         # Creep forward while turning: diffFactor in (0, 1] turns right, [-1, 0) turns left
@@ -387,25 +265,10 @@ class Quadruped:
             self.Legs[C].setLegPos(self.creep.DEFAULT_X,self.creep.currentYc,self.Legs[C].z)
             self.Legs[D].setLegPos(self.creep.DEFAULT_X,self.creep.currentYd,self.Legs[D].z)
 
-        # Step leg A forward, shift the body
-        self.Legs[A].StepInY(self.creep.currentYa,rng(A)[1])
-        self.creep.currentYa = rng(A)[1]
-        time.sleep(0.1)
-        shiftAll()
-        time.sleep(0.1)
-        # Step legs C and D forward, shift the body
-        self.Legs[C].StepInY(self.creep.currentYc,rng(C)[1])
-        self.creep.currentYc = rng(C)[1]
-        time.sleep(0.1)
-        self.Legs[D].StepInY(self.creep.currentYd,rng(D)[1])
-        self.creep.currentYd = rng(D)[1]
-        time.sleep(0.1)
-        shiftAll()
-        time.sleep(0.1)     # let the body shift over A,C,D before B lifts (else it tips toward B)
-        # Step leg B forward
-        self.Legs[B].StepInY(self.creep.currentYb,rng(B)[1])
-        self.creep.currentYb = rng(B)[1]
-        time.sleep(0.1)
+        def swing(n):
+            self.Legs[n].StepInY(self.getCreepY(n),rng(n)[1])
+            self.setCreepY(n,rng(n)[1])
+        self.creepSequence(swing, shiftAll)
 
     def CreepSide(self,direction=1):
         # Sideways creep (crab walk): direction +1 = left, -1 = right; the heading does not change.
@@ -421,21 +284,27 @@ class Quadruped:
         y = {A:self.creep.currentYa, B:self.creep.currentYb, C:self.creep.currentYc, D:self.creep.currentYd}
         p = {n:sign[n]*y[n] for n in (A,B,C,D)}          # progress along the walk; the push lowers it
         k = cycle.index(min(cycle, key=lambda n:p[n]))
-        quarter = (self.creepSide.Y_MAX-self.creepSide.Y_MIN)/4
-        for n in cycle[k:]+cycle[:k]:
+        self.quarterPushCycle(cycle[k:]+cycle[:k], sign, p, self.creepSide.Y_MIN, self.creepSide.Y_MAX)
+        self.spotRotateDirection = None
+
+    def quarterPushCycle(self,order,sign,p,Y_MIN,Y_MAX):
+        # One cycle of SpotRotate / CreepSide: each leg in `order` steps to the front of its
+        # range, then all four feet push back a quarter stride, which moves the body.  p[n] is
+        # leg n's progress along the motion (updated in place); its leg-frame y is sign[n]*p[n].
+        quarter = (Y_MAX-Y_MIN)/4
+        for n in order:
             # Step the leg to the front of its range
-            self.Legs[n].StepInY(sign[n]*p[n], sign[n]*self.creepSide.Y_MAX)
-            p[n] = self.creepSide.Y_MAX
+            self.Legs[n].StepInY(sign[n]*p[n], sign[n]*Y_MAX)
+            p[n] = Y_MAX
             time.sleep(0.1)
-            # All four feet push back a quarter stride: the body moves sideways
+            # All four feet push back a quarter stride: the body moves
             for m in (A,B,C,D):
                 p[m] -= quarter
                 self.Legs[m].setLegPos(self.creep.DEFAULT_X, sign[m]*p[m], self.Legs[m].z)
             time.sleep(0.1)
         # Keep the creep's record of the feet current (the other gaits start from it)
-        self.creep.currentYa, self.creep.currentYb, self.creep.currentYc, self.creep.currentYd = \
-            [sign[n]*p[n] for n in (A,B,C,D)]
-        self.spotRotateDirection = None
+        for n in (A,B,C,D):
+            self.setCreepY(n,sign[n]*p[n])
 
     def levelBody(self):
         # Slope levelling: keep the body level on an incline by giving each leg its own stance
@@ -472,59 +341,31 @@ class Quadruped:
         self.go2CreepStartPosition()
         # input("Press Enter")
         while True:
-            if self.slopeLevelling and Mode not in (TROT, TROT_BACK, CREEP_DYN):
-                self.levelBody()
-            if Mode == CREEP:
-                self.Creep(diffFactor)
-            elif Mode == TROT:
-                self.Trot(diffFactor)
-            elif Mode == TROT_BACK:
-                self.Trot(diffFactor,direction=-1)
-            elif Mode == CREEP_DYN:
-                self.Creep_w_bump(diffFactor)
-            elif Mode == CREEP_TURN_LEFT:
-                self.CreepTurn(-self.creep.TURN_FACTOR if diffFactor is None else -abs(diffFactor))
-            elif Mode == CREEP_TURN_RIGHT:
-                self.CreepTurn(self.creep.TURN_FACTOR if diffFactor is None else abs(diffFactor))
-            elif Mode == SPOT_ROTATE_LEFT:
-                self.SpotRotate(1)
-            elif Mode == SPOT_ROTATE_RIGHT:
-                self.SpotRotate(-1)
-            elif Mode == CREEP_SIDE_LEFT:
-                self.CreepSide(1)
-            elif Mode == CREEP_SIDE_RIGHT:
-                self.CreepSide(-1)
-            else:
-                print("Walking Mode is Not Specified")
+            if not self.walkOnce(Mode,diffFactor=diffFactor):
                 quit()
 
     def walkOnce(self,Mode,command=None,diffFactor=None):
+        # One gait cycle of Mode.  Returns False if Mode is not a gait.
         if self.slopeLevelling and Mode not in (TROT, TROT_BACK, CREEP_DYN):
             self.levelBody()
-        if Mode == CREEP:
-            self.Creep(diffFactor)
-        elif Mode == TROT:
-            self.Trot(diffFactor)
-        elif Mode == TROT_BACK:
-            self.Trot(diffFactor,direction=-1)
-        elif Mode == CREEP_DYN:
-            self.Creep_w_bump(diffFactor)
-        elif Mode == CREEP_TURN_LEFT:
-            self.CreepTurn(-self.creep.TURN_FACTOR if diffFactor is None else -abs(diffFactor))
-        elif Mode == CREEP_TURN_RIGHT:
-            self.CreepTurn(self.creep.TURN_FACTOR if diffFactor is None else abs(diffFactor))
-        elif Mode == SPOT_ROTATE_LEFT:
-            self.SpotRotate(1)
-        elif Mode == SPOT_ROTATE_RIGHT:
-            self.SpotRotate(-1)
-        elif Mode == CREEP_SIDE_LEFT:
-            self.CreepSide(1)
-        elif Mode == CREEP_SIDE_RIGHT:
-            self.CreepSide(-1)
-        else:
+        turn = self.creep.TURN_FACTOR if diffFactor is None else abs(diffFactor)
+        gaits = {
+            CREEP:             lambda: self.Creep(diffFactor),
+            TROT:              lambda: self.Trot(diffFactor),
+            TROT_BACK:         lambda: self.Trot(diffFactor,direction=-1),
+            CREEP_DYN:         lambda: self.Creep_w_bump(diffFactor),
+            CREEP_TURN_LEFT:   lambda: self.CreepTurn(-turn),
+            CREEP_TURN_RIGHT:  lambda: self.CreepTurn(turn),
+            SPOT_ROTATE_LEFT:  lambda: self.SpotRotate(1),
+            SPOT_ROTATE_RIGHT: lambda: self.SpotRotate(-1),
+            CREEP_SIDE_LEFT:   lambda: self.CreepSide(1),
+            CREEP_SIDE_RIGHT:  lambda: self.CreepSide(-1),
+        }
+        if Mode not in gaits:
             print("Walking Mode is Not Specified")
-
-        
+            return False
+        gaits[Mode]()
+        return True
 
 
 class Leg:
@@ -621,25 +462,40 @@ class Leg:
         # the body centre is  -footX*d(pitch) + footY*d(roll)  (pitch > 0 nose down, roll > 0
         # left side up; signs as SlopeLevel), so a body sagging towards the lifted leg, or tilt
         # from another leg settling, does not count as a touch-down.  The rise has to show on
-        # touchDownConfirm readings in a row (IMU noise).  The foot then stays touchDownPreload
+        # touchDownConfirm checks in a row; the reference and each check are averages of
+        # several IMU readings (noise).  The foot then stays touchDownPreload
         # below where the touch-down started, so it carries its share of the weight (the old
         # loop raised it until the 3-legged tilt came back, which left it just touching).
         lv = SlopeLevel()
         time.sleep(touchDownSettle)     # let the body settle on the other 3 legs first
-        _, p0, r0 = imu.read()
+        def meanPR(n,spacing):
+            # mean IMU pitch / roll over n readings, spacing s apart (the IMU updates at ~80 Hz)
+            p = r = 0.0
+            for i in range(n):
+                if i:
+                    time.sleep(spacing)
+                _, pi, ri = imu.read()
+                p += pi
+                r += ri
+            return p/n, r/n
+        p0, r0 = meanPR(touchDownBaselineReads,0.0125)  # reference: averaged, as one reading is noisy
         def cornerRise():
-            _, p, r = imu.read()
+            # rise (cm) of this leg's corner since the reference, averaged over the readings taken
+            # during one dropDownDelay
+            p, r = meanPR(touchDownReads,dropDownDelay/touchDownReads)
             dp = math.radians(lv.PITCH_SIGN*(p - p0))
             dr = math.radians(lv.ROLL_SIGN*(r - r0))
-            return -self.footX*dp + self.footY*dr         # cm
+            return -self.footX*dp + self.footY*dr
         currentZ = self.Z_STEP_UP_HEIGHT
         touchZ = None
         confirm = 0
+        rise = cornerRise()
         while True:
-            rise = cornerRise()
             print("Corner rise:",rise," , currentZ:",currentZ)
-            if touchZ is None and rise > touchDownStart:
-                touchZ = currentZ + dropDownIncrements      # first sign of contact
+            if rise <= touchDownStart:
+                touchZ = None                               # (noise) not in contact yet
+            elif touchZ is None:
+                touchZ = currentZ + dropDownIncrements      # start of the rise that confirms contact
             if rise > touchDownRise:
                 confirm += 1
                 if confirm >= touchDownConfirm:
@@ -650,7 +506,7 @@ class Leg:
                 break
             currentZ -= dropDownIncrements
             self.setLegPos(self.x,to_y,currentZ)
-            time.sleep(dropDownDelay)
+            rise = cornerRise()             # takes dropDownDelay
         if touchZ is not None:
             currentZ = max(currentZ, touchZ - touchDownPreload)
 

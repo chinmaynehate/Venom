@@ -1,8 +1,10 @@
-import sys
-sys.path.insert(0, "../Core")
-sys.path.insert(0, "..")
+import sys, os
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(_HERE, "..", "Core"))
+sys.path.insert(0, os.path.join(_HERE, ".."))
 import pwmServo as sServo
 import constants as k
+k.initHardware()
 
 if __name__ == '__main__':
     # Open port

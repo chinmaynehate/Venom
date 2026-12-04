@@ -42,6 +42,59 @@ def test_kinematics(m):
     print(f"[kinematics] worst foot-tip error vs IK target (+R1 radial offset): {worst*1000:.4f} mm")
     assert worst < 1e-4
 
+def test_ik_range(m):
+    """The robot's IK against the model over the leg's whole workspace (1 cm grid): wherever
+    getInverse says a target is reachable, the model's foot lands on it.  Unreachable targets
+    must be reported as such, not return bad angles."""
+    d = mujoco.MjData(m)
+    worst, n_ok, n_all = 0.0, 0, 0
+    for x in range(3, 18):
+        for y in range(-8, 10):
+            for z in range(-26, -8):
+                n_all += 1
+                if not ik.getInverse(x, y, z)[3]:
+                    continue
+                n_ok += 1
+                mujoco.mj_resetData(m, d)
+                d.qpos[:3] = 0; d.qpos[3:7] = [1, 0, 0, 0]
+                set_pose(m, d, {n: (x, y, z) for n in vm.LEG_NAMES})
+                mujoco.mj_kinematics(m, d)
+                for n in vm.LEG_NAMES:
+                    got = d.site_xpos[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, f"tip_{n}")]
+                    worst = max(worst, np.abs(got - expected_tip_in_trunk(n, (x, y, z))).max())
+    print(f"[ik range] {n_ok}/{n_all} grid targets reachable; worst foot error {worst*1000:.4f} mm")
+    assert n_ok > 0.8 * n_all and worst < 1e-4
+
+
+def test_gait_servo_range():
+    """Every foot position the gaits command (stance and lifted, both ends of each leg's own
+    stride) is reachable and within its servo's 0-180 deg travel, for the current constants."""
+    import constants as k
+    c, t, sr, cs, lv = k.Creep(), k.Trot(), k.SpotRotate(), k.CreepSide(), k.SlopeLevel()
+    from Quadruped import Leg                            # importable without hardware
+    lift = Leg().Z_STEP_UP_HEIGHT                        # creep / spot rotate / sideways foot lift
+    ends = lambda lo, hi: {0: (lo, hi), 3: (lo, hi), 1: (-hi, -lo), 2: (-hi, -lo)}   # A,D / B,C mirrored
+    cases = [("creep", c.DEFAULT_X, ends(c.Y_MIN, c.Y_MAX), (c.DEFAULT_Z, lift)),
+             ("creep tall", c.DEFAULT_X, ends(c.Y_MIN, c.Y_MAX), (-19, lift)),
+             ("trot", t.DEFAULT_X, ends(t.Y_MIN, t.Y_MAX), (t.DEFAULT_Z, t.Z_STEP_UP_HEIGHT)),
+             ("levelling", c.DEFAULT_X, ends(c.Y_MIN, c.Y_MAX),
+              (lv.Z_BOTTOM, lv.Z_BOTTOM + lv.STEP_HEIGHT, lv.Z_TOP, lv.Z_TOP + lv.STEP_HEIGHT)),
+             ("spot rotate", c.DEFAULT_X, {n: (-sr.Y_MAX, sr.Y_MAX) for n in range(4)}, (c.DEFAULT_Z, lift)),
+             ("sideways", c.DEFAULT_X, {n: (-cs.Y_MAX, cs.Y_MAX) for n in range(4)}, (c.DEFAULT_Z, lift))]
+    bad = []
+    for name, x, yr, zs in cases:
+        for leg in range(4):
+            for y in yr[leg]:
+                for z in zs:
+                    t1, t2, t3, ok = ik.getInverse(x, y, z)
+                    raw = [a * k.dirVector[leg*3 + j] + k.FixedPoints[leg*3 + j] for j, a in enumerate((t1, t2, t3))]
+                    if not ok or not all(0 < r < 180 for r in raw):
+                        bad.append(f"{name} leg {'ABCD'[leg]} at {(x, y, z)}: " + ("unreachable" if not ok else
+                                   f"servo angles {[round(float(r), 1) for r in raw]}"))
+    print(f"[gait servo range] {len(cases)} gaits checked" + (": " + "; ".join(bad) if bad else ", all within 0-180 deg"))
+    assert not bad
+
+
 def test_stand(m, render=None):
     d = mujoco.MjData(m)
     pose = {"A": (7, -2, -18), "B": (7, 2, -18), "C": (7, -1.5, -18), "D": (7, 1.5, -18)}  # ~go2CreepStartPosition
@@ -76,5 +129,7 @@ if __name__ == "__main__":
     m = vm.load()
     print(f"model: {m.nbody} bodies, {m.njnt} joints, {m.nu} actuators, mass {m.body_subtreemass[1]:.2f} kg")
     test_kinematics(m)
+    test_ik_range(m)
+    test_gait_servo_range()
     test_stand(m, render=sys.argv[sys.argv.index("--render")+1] if "--render" in sys.argv else None)
     print("ALL OK")

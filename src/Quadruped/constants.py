@@ -82,9 +82,11 @@ dropDownIncrements=0.2
 dropDownDelay=0.05      # was 0.1 (the search now starts at the lift height, 2 cm higher)
 # Touch-down detection (Leg.StepInY_feedback), as rise of the stepping leg's corner of the body, cm
 touchDownSettle = 0.15  # s: wait after the swing, before the reference IMU reading
-touchDownStart = 0.1    # corner rise taken as the start of contact
-touchDownRise = 0.25    # corner rise that confirms the touch-down (~0.6 deg of tilt)
-touchDownConfirm = 2    # readings in a row above touchDownRise
+touchDownStart = 0.2    # corner rise taken as the start of contact (~3x the averaged IMU noise)
+touchDownRise = 0.35    # corner rise that confirms the touch-down (~0.8 deg of tilt)
+touchDownConfirm = 2    # checks in a row above touchDownRise
+touchDownBaselineReads = 6  # IMU readings averaged for the reference (12.5 ms apart)
+touchDownReads = 3      # IMU readings averaged per check, spread over dropDownDelay
 touchDownClearance = 1.5  # Quadruped.holdBodyHeight: each stance leg at least this far below its lift height
 touchDownHoldGain = 0.5  # Quadruped.holdBodyHeight: fraction of the height error corrected per placement
 touchDownPreload = 0.2  # foot stays this far below the start of contact, to carry weight
@@ -120,19 +122,24 @@ linkLength = [5.5,0,7.6,16.3]
 
 
 
-import board
-import busio
-from adafruit_servokit import ServoKit
+# Servo driver boards (PCA9685 on I2C): opened by initHardware(), which Quadruped.setParams()
+# calls, so importing this module (or Quadruped) needs no hardware.
+kit1 = None     # address 0x40: legs C, D
+kit2 = None     # address 0x41: legs A, B
 
-i2c = busio.I2C(board.SCL_1,board.SDA_1)
-# kit1=None
-# kit2=None
-
-# def i2c_init():
-print("Connecting to the I2C Bus......")
-kit1 = ServoKit(channels=16,i2c=i2c,address=0x40)
-kit2= ServoKit(channels=16,i2c=i2c,address=0x41)
-print("I2C Bus Connected.")
+def initHardware():
+    """Open the I2C bus and the two servo boards (once)."""
+    global kit1, kit2
+    if kit1 is not None:
+        return
+    import board
+    import busio
+    from adafruit_servokit import ServoKit
+    i2c = busio.I2C(board.SCL_1,board.SDA_1)
+    print("Connecting to the I2C Bus......")
+    kit1 = ServoKit(channels=16,i2c=i2c,address=0x40)
+    kit2= ServoKit(channels=16,i2c=i2c,address=0x41)
+    print("I2C Bus Connected.")
 
 # Reference Constants
 A = 0

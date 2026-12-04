@@ -1,5 +1,6 @@
 import sys
-sys.path.insert(0, "..")
+import os
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))   # constants.py, from any cwd
 import constants as k
 
 def init():

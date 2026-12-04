@@ -61,7 +61,7 @@ CASES = [
     gait("gravel6_creep_dyn_120s", "--gait", "creep_dyn", "--terrain", "gravel", "--rough", "6", "--stance", "-19",
          "--no-goal", "--seconds", "120", status=(None,)),
     # --- autonomous demo (steering + stall recovery) ---
-    demo("demo_gravel9", max_time=220),
+    demo("demo_gravel8", max_time=220),
     demo("demo_flat_waypoints", "--terrain", "flat", "--goal", "1.0,-0.6", "--goal", "0,0", goals=2, max_time=220),
     demo("demo_flat_odometry", "--terrain", "flat", "--odometry", max_time=120, max_miss=25),
     # --- keyboard driving, scripted keys ---
@@ -69,10 +69,12 @@ CASES = [
          gaits={"creep", "creep_turn_right", "spot_rotate_left", "side_left", "trot_back"}, min_cycles=10),
     # --- the model itself (kinematics, standing) ---
     dict(name="model", script="test_model.py", args=[], kind="plain"),
+    # --- every switch between two gaits, with the sims' switching rules: no servo clamps ---
+    dict(name="transitions", script="test_transitions.py", args=[], kind="plain"),
 ]
 
 # Distances measured for the CREEP_DYN timed runs (cm); a case fails below 70 % of these.
-MEASURED_DIST = {"bumps5_creep_dyn_120s": 78, "gravel6_creep_dyn_120s": 92}
+MEASURED_DIST = {"bumps5_creep_dyn_120s": 87, "gravel6_creep_dyn_120s": 101}
 
 
 def run_case(case, tmp):

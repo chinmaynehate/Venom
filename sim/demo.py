@@ -12,9 +12,9 @@ CreepTurn left / right for 6..25 deg, straight Creep otherwise.  Heading comes f
 default the demo takes the body position from the sim, standing in for a camera / GPS / mocap
 fix; --odometry uses dead reckoning instead (IMU heading + gait cycles at the code's nominal
 stride), which on rough ground, where steps slip and stall, stops short of the goal.
-The default terrain is the harshest gravel the robot gets across: rocks up to 9 cm, tall stance
-(-19).  Walking to this goal on 5 random layouts: 8 cm 5/5 reached, no servo clamps; 9 cm 5/5,
-one run with 2 clamps; 10 cm 3/5 (wedged between rocks in the other two).
+The default terrain is the harshest gravel the robot reliably gets across: rocks up to 8 cm,
+tall stance (-19).  Walking to this goal on 5 random layouts with the realistic IMU (hw_sim
+IMUModel): 8 cm 5/5 reached in 110-250 s, no servo clamps; 9 cm 4/5 (wedged in the fifth).
 
 If the body stops moving for a few cycles (wedged on a rock), it sidesteps out with CreepSide,
 alternating sides and stepping further each time, then heads for the goal again.
@@ -52,7 +52,7 @@ class DemoWindow(SimWindow):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--terrain", default="gravel", choices=["gravel", "flat"])
-    ap.add_argument("--rough", type=float, default=9.0, help="gravel: tallest rock in cm (default 9)")
+    ap.add_argument("--rough", type=float, default=8.0, help="gravel: tallest rock in cm (default 8)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--stance", type=float, help="creep stance z in cm (default: -19 on gravel >= 6 cm, else the code's -17)")
     ap.add_argument("--goal", action="append", help="goal x,y in metres from the start (x forward, y left); "
@@ -63,13 +63,14 @@ def main():
     ap.add_argument("--speed", type=float, default=4.0, help="window: sim seconds per real second")
     ap.add_argument("--video", help="headless: save a video instead of opening a window")
     ap.add_argument("--video-speed", type=float, default=4.0, help="video plays this many times faster than real time")
+    ap.add_argument("--ideal-imu", action="store_true", help="perfect IMU (true angles, no noise or lag) instead of the MPU-9250 model")
     ap.add_argument("--summary", help="write the results as JSON to this file (used by sim/test_demos.py)")
     ap.add_argument("--headless", action="store_true", help="no window, no video: just print the result")
     ap.add_argument("--shot", help="window: save its last frame (png)")
     a = ap.parse_args()
 
     terrain = ("gravel", a.rough / 100, a.seed) if a.terrain == "gravel" else None
-    world = hw_sim.SimWorld(record=a.video, fps=30 / a.video_speed, terrain=terrain)
+    world = hw_sim.SimWorld(record=a.video, fps=30 / a.video_speed, terrain=terrain, imu="ideal" if a.ideal_imu else "realistic")
     if a.video:
         world.cam.distance, world.cam.azimuth, world.cam.elevation = 1.5, 135, -35
     win = None if (a.video or a.headless) else DemoWindow(world)

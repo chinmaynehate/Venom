@@ -1,7 +1,6 @@
 import sys, getopt
 
 sys.path.append('.')
-import RTIMU
 import os.path
 import time
 import math
@@ -18,7 +17,8 @@ def read():
 
 def init():
 
-    SETTINGS_FILE = "/home/jetson/Documents/Venom/src/Quadruped/Core/imu/scripts/RTIMULib"
+    import RTIMU                # the IMU library is only needed once the IMU thread starts
+    SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "imu", "scripts", "RTIMULib")
 
     print("Using settings file " + SETTINGS_FILE + ".ini")
     if not os.path.exists(SETTINGS_FILE + ".ini"):

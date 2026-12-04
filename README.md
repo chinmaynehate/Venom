@@ -84,7 +84,7 @@ venom.walk(CREEP_DYN)  # IMU-stabilized dynamic creep gait
 
 ## Simulation
 
-[`sim/`](sim) runs the unmodified robot code (`Quadruped.py`, `constants.py`) in [MuJoCo](https://mujoco.org), with the servo driver, I2C bus and IMU replaced by simulated ones. The model is built from the CAD files and photos of the robot: the physics uses simple shapes (four foot spheres, the base plate, mass-only geoms), and the detailed meshes are visual only.
+[`sim/`](sim) runs the unmodified robot code (`Quadruped.py`, `constants.py`) in [MuJoCo](https://mujoco.org), with the servo driver, I2C bus and IMU replaced by simulated ones. The simulated IMU behaves like the robot's MPU-9250 with RTIMULib fusion: 80 Hz, 25 ms lag, noise, a wandering pitch / roll bias and yaw drift (`hw_sim.IMUModel`; `--ideal-imu` gives true angles instead). The model is built from the CAD files and photos of the robot: the physics uses simple shapes (four foot spheres, the base plate, mass-only geoms), and the detailed meshes are visual only.
 
 Setup (Python 3.10+):
 
@@ -96,7 +96,7 @@ python3 -m venv .venv
 Run:
 
 ```shell
-# autonomous demo: walks to a goal over 9 cm gravel, steering with its own gaits
+# autonomous demo: walks to a goal over 8 cm gravel, steering with its own gaits
 .venv/bin/python sim/demo.py
 .venv/bin/python sim/demo.py --goal 1.2,-0.8 --goal 0,0      # waypoints
 
@@ -109,10 +109,10 @@ Run:
 .venv/bin/python sim/teleop.py --terrain gravel --rough 6 --tall
 ```
 
-Regression tests: every demo above, run headless (about 15 s on 10 cores). Each one must reach its goal with no servo clamps or falls, within a time budget:
+Regression tests: every demo above plus every gait-to-gait switch, run headless (about 30 s on 10 cores). Each one must reach its goal with no servo clamps or falls, within a time budget:
 
 ```shell
-.venv/bin/python sim/test_demos.py            # all 22 cases; exit code 1 on a failure
+.venv/bin/python sim/test_demos.py            # all 23 cases; exit code 1 on a failure
 .venv/bin/python sim/test_demos.py -k creep   # only the matching cases
 ```
 

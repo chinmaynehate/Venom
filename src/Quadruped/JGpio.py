@@ -1,10 +1,20 @@
-import RPi.GPIO as GPIO
 import time
 from constants import *
+
+GPIO = None
+
+def _gpio():
+    """RPi.GPIO, imported on first use (so importing this module needs no hardware)."""
+    global GPIO
+    if GPIO is None:
+        import RPi.GPIO
+        GPIO = RPi.GPIO
+    return GPIO
 
 
 
 def setInput(pin):
+    _gpio()
     try:
         GPIO.setup(pin, GPIO.IN)  # set pin as an input pin
     except:
@@ -14,6 +24,7 @@ def setInput(pin):
 
 
 def readInput(pin):
+    _gpio()
     value = GPIO.input(pin)
     if value == GPIO.HIGH:
         return False

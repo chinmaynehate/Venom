@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--level", action="store_true", help="slope levelling on (Quadruped.levelBody from the IMU)")
     ap.add_argument("--on-slope", action="store_true", help="start already on the ramp, tilted with it")
     ap.add_argument("--settle", type=float, default=1.0)
+    ap.add_argument("--ideal-imu", action="store_true", help="perfect IMU (true angles, no noise or lag) instead of the MPU-9250 model")
     ap.add_argument("--summary", help="write the results as JSON to this file (used by sim/test_demos.py)")
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
     ap.add_argument("--speed", type=float, default=1.0, help="viewer: sim seconds per real second (e.g. 4)")
@@ -95,7 +96,7 @@ def main():
             goal = (0.25 + 1.0, 0.0)                           # 1 m into the rough patch
         else:
             goal = (1.0, 0.0)
-    world = hw_sim.SimWorld(record=a.video, terrain=terrain)
+    world = hw_sim.SimWorld(record=a.video, terrain=terrain, imu="ideal" if a.ideal_imu else "realistic")
     world.show_trail = not a.no_trail
     if a.video and a.overview:
         world.cam.distance, world.cam.elevation = 1.5, -55

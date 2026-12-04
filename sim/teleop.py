@@ -141,6 +141,7 @@ def main():
     ap.add_argument("--level", action="store_true", help="start with slope levelling on")
     ap.add_argument("--tall", action="store_true", help="start in the tall stance (H)")
     ap.add_argument("--script", help="headless: scripted keys, e.g. 'w:8,wd:8,q:6,a:6,s:5'")
+    ap.add_argument("--ideal-imu", action="store_true", help="perfect IMU (true angles, no noise or lag) instead of the MPU-9250 model")
     ap.add_argument("--summary", help="with --script: write the results as JSON to this file (sim/test_demos.py)")
     ap.add_argument("--shot", help="with --script: show the window too, save its last frame (png)")
     a = ap.parse_args()
@@ -156,7 +157,7 @@ def main():
         terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0, a.terrain, a.hill_slope)   # 2 m patch from 25 cm ahead
     if a.terrain == "gravel":
         terrain = ("gravel", (a.rough or 3) / 100, a.seed)
-    world = hw_sim.SimWorld(terrain=terrain)
+    world = hw_sim.SimWorld(terrain=terrain, imu="ideal" if a.ideal_imu else "realistic")
     win = None if (a.script and not a.shot) else GameWindow(world)
     if win is not None:
         world.viewer, world.time_scale = win, a.speed
