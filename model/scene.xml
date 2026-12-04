@@ -1,0 +1,18 @@
+<mujoco model="venom scene">
+  <include file="venom.xml"/>
+  <statistic center="0 0 0.1" extent="0.6"/>
+  <visual>
+    <headlight ambient=".3 .3 .3" diffuse=".3 .3 .3" specular=".1 .1 .1"/>
+    <map znear="0.005"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1=".78 .84 .9" rgb2=".32 .38 .46" width="256" height="256"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1=".52 .55 .58" rgb2=".44 .47 .5" width="512" height="512" mark="edge" markrgb=".6 .62 .65"/>
+    <material name="grid" texture="grid" texrepeat="20 20" reflectance=".03"/>
+  </asset>
+  <worldbody>
+    <light pos="0.6 -0.4 1.6" dir="-0.35 0.25 -1" diffuse=".6 .6 .58" castshadow="true"/>
+    <light pos="-0.8 0.6 1.2" dir="0.5 -0.4 -1" diffuse=".25 .25 .28" castshadow="false"/>
+    <geom name="floor" type="plane" size="5 5 .1" material="grid" friction="1 .005 .0001"/>
+  </worldbody>
+</mujoco>

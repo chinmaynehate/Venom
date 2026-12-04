@@ -1,5 +1,5 @@
-"""Export the CAD parts as STL meshes (metres) in sim/assets/, placed in the frames the MJCF uses,
-plus sim/assets/parts.json with each part's volume and mass (volume x material density).
+"""Export the CAD parts as STL meshes (metres) in model/meshes/, placed in the frames the MJCF uses,
+plus model/meshes/parts.json with each part's volume and mass (volume x material density).
 
 Frames:
   frame_top / frame_base / frame_floor : trunk frame, plate centre at the origin, x forward
@@ -14,7 +14,7 @@ The CAD frame top / base are plain 15.4 x 16.13 cm rectangles, but the photos of
 show that rectangle with an arm at each corner, pointing out along the diagonal; each hip servo
 lies on an arm (horn up, at the arm tip, body running inward) between the two plates.  FRAME_ARMS
 adds those arms (sizes read off the photos, against the 50 mm AX-12A and the 17 cm tibia plates)
-and writes the resulting hip-axis positions to assets/frame.json.  The top plate also gets a
+and writes the resulting hip-axis positions to model/meshes/frame.json.  The top plate also gets a
 hole for each hip horn and a window over each hip servo's label, as on the robot.
 """
 import json, os, sys
@@ -24,8 +24,8 @@ import brep_mesh as bm
 import smb_reader as r
 
 HERE = os.path.dirname(__file__)
-CAD = os.path.join(HERE, "..", "..", "CAD Files")
-OUT = os.path.join(HERE, "..", "assets")
+CAD = os.path.join(HERE, "..", "..", "model", "cad")
+OUT = os.path.join(HERE, "..", "..", "model", "meshes")
 ACRYLIC = 1180.0             # kg/m3, laser-cut plates
 PLA = 1240.0 * 0.6           # kg/m3, printed parts at ~60 % effective fill (estimate)
 

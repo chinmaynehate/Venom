@@ -1,4 +1,4 @@
-"""Turn the planar (extruded) parts in CAD Files/*.f3d into watertight meshes.
+"""Turn the planar (extruded) parts in model/cad/*.f3d into watertight meshes.
 
 Walks the ASM B-rep topology (body -> lump -> shell -> face -> loop -> coedge -> edge -> curve),
 samples straight and circular edges, finds the part's thickness axis from its planar faces,
@@ -89,7 +89,7 @@ def main_blob(f3d_path):
 
 
 def part_mesh(name, units=0.01):
-    cad = os.path.join(os.path.dirname(__file__), "..", "..", "CAD Files")
+    cad = os.path.join(os.path.dirname(__file__), "..", "..", "model", "cad")
     return extruded_mesh(main_blob(os.path.join(cad, name + ".f3d")), units)
 
 
@@ -129,7 +129,7 @@ def extruded_mesh(blob, units=0.01):
 
 if __name__ == "__main__":
     import glob
-    CAD = os.path.join(os.path.dirname(__file__), "..", "..", "CAD Files")
+    CAD = os.path.join(os.path.dirname(__file__), "..", "..", "model", "cad")
     for f in sorted(glob.glob(os.path.join(CAD, "*.f3d"))):
         for k, blob in r.load_breps(f).items():
             try:

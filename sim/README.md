@@ -53,7 +53,8 @@ gait-to-gait switches (`test_transitions.py`).
 
 ## The model
 
-Built from the CAD files and photos of the robot (`venom_model.py`, `cad/`). The physics is
+Built from the CAD files and photos of the robot (`venom_model.py`, `cad/`). It is exported for
+other simulators and 3D tools (URDF, MJCF, GLB) to [`model/`](../model/README.md) by `export_model.py`. The physics is
 simple: four foot spheres, the base plate, and mass-only shapes, 12 position-controlled servos
 with the AX-12A's speed and torque curve. The detailed meshes are visual only.
 

@@ -1,11 +1,11 @@
-"""Extract the dimensions the simulation needs from CAD Files/*.f3d -> cad/cad_dims.json.
+"""Extract the dimensions the simulation needs from model/cad/*.f3d -> cad/cad_dims.json.
 Run:  .venv/bin/python sim/cad/extract_dims.py      (units: cm, Fusion internal)"""
 import json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 import smb_reader as r
 
-CAD = os.path.join(os.path.dirname(__file__), "..", "..", "CAD Files")
+CAD = os.path.join(os.path.dirname(__file__), "..", "..", "model", "cad")
 
 
 def biggest_body(path):

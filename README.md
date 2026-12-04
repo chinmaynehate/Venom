@@ -22,7 +22,7 @@ turn on the spot, sideways creep, and IMU slope levelling.
 |---|---|
 | [`src/Quadruped/`](src/Quadruped) | Robot code: gaits, inverse kinematics, servo and IMU drivers. See [docs/robot.md](docs/robot.md) |
 | [`sim/`](sim) | MuJoCo simulation running the unmodified robot code, demos and regression tests. See [sim/README.md](sim/README.md) |
-| [`CAD Files/`](CAD%20Files) | Fusion 360 parts of the chassis and legs |
+| [`model/`](model) | 3D model: URDF, MJCF, whole-robot mesh (GLB / STL) and the Fusion 360 CAD parts. See [model/README.md](model/README.md) |
 
 ## Quick start (simulation)
 

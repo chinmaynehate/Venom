@@ -9,7 +9,7 @@ A=front-left, B=rear-left, C=rear-right, D=front-right.
   i.e. one board per body side.  Left/right (vs its mirror) is a free choice: the robot walks the
   same, mirrored.
 
-Sources: sim/cad/cad_dims.json (extracted from CAD Files/*.f3d by cad/extract_dims.py):
+Sources: sim/cad/cad_dims.json (extracted from model/cad/*.f3d by cad/extract_dims.py):
   * frame plates 15.4 x 16.13 cm, 3 mm thick.  The built robot (photos) adds an arm at each
     corner along the diagonal, with the hip servo lying on it, horn up at the tip: hips 22.5 x
     23.2 cm apart (cad/export_meshes.py FRAME_ARMS; photo estimate, ~23 cm measured off the side
@@ -19,11 +19,11 @@ Sources: sim/cad/cad_dims.json (extracted from CAD Files/*.f3d by cad/extract_di
 Photos of the real robot (Robotis Bioloid parts: AX-12A servos, CM-510 controller, Bioloid
 brackets) give the frame arms, the diagonal legs, the hip U-bracket (offset R1) and the femur:
 femur and knee servos bolted back to back (their horns 7.6 cm apart = the code's femur length).
-Inertial geometry: sim/assets/*.stl, exported from the CAD part files by cad/export_meshes.py
+Inertial geometry: model/meshes/*.stl, exported from the CAD part files by cad/export_meshes.py
 (frame top/base/floor, tibia side plates, end-effector), plus boxes for servos and brackets.
 Visual geometry (massless, detailed): visual_parts.py; check_clipping.py checks it never
 interpenetrates while walking.  Their masses are
-CAD volume x density (sim/assets/parts.json); MuJoCo takes their inertia from the meshes.  Each
+CAD volume x density (model/meshes/parts.json); MuJoCo takes their inertia from the meshes.  Each
 tibia is two CAD side plates clamping the knee servo's horn and idler (the 8 mm horn hole is the
 knee axis).  There is no assembly file, so how the parts stack is read off the photos.
 ESTIMATES (no exact source): R1 (4.5 cm), leg angle (45 deg), plate stacking height, arm length /
@@ -62,7 +62,7 @@ L_HIP_DROP, L_FEMUR, L_TIBIA = 0.055, 0.076, 0.163
 R1 = 0.045                   # m - photo estimate: the U bracket reaches past the arm tip, so the
                              # femur servo swings clear of the plates (3 cm would hit the base)
 LEG_NAMES = ["A", "B", "C", "D"]
-ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model", "meshes")
 # Hips at the tips of the corner arms (cad/export_meshes.py, photo estimate): 22.5 x 23.2 cm.
 _FRAME = json.load(open(os.path.join(ASSETS, "frame.json")))
 HIP_X = _FRAME["hip_x"]                          # fore-aft half-spacing
@@ -368,7 +368,9 @@ def _terrain_xml(terrain):
             f'size="0.5 3 {th}" {attrs}/>')
 
 
-def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None):
+def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None, meshdir=ASSETS):
+    """MJCF of the robot on the floor (+ terrain).  meshdir: where the STLs are (export_model.py
+    writes a copy with a relative one)."""
     vis, vis_assets = _visuals(electronics_xy)
     legs = "".join(_leg_xml(n, vis) for n in LEG_NAMES)
     acts = "".join(
@@ -380,7 +382,7 @@ def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None):
     ex, ey = electronics_xy
     cs, bs = CONTROLLER["size"], BATTERY["size"]
     return f"""<mujoco model="venom">
-  <compiler meshdir="{ASSETS}"/>
+  <compiler meshdir="{meshdir}"/>
   <option timestep="0.002" gravity="0 0 -9.81" {CONTACT_OPTIONS}/>
   <visual>
     <global offwidth="1920" offheight="1080"/>

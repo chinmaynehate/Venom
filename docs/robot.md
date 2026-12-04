@@ -9,7 +9,7 @@ Raspberry Pi works too). The same files run unmodified in the [simulation](../si
 - 12 servos: [Dynamixel AX-12A](https://www.trossenrobotics.com/dynamixel-ax-12-robot-actuator.aspx) or any PWM servo with more than 20 kg·cm of torque (alternative: [35 kg·cm coreless servo](https://robokits.co.in/motors/rc-servo-motors/ultra-torque-dual-shaft-metal-gear-35kgcm-coreless-servo-w-t-acc))
 - Two [PCA9685 16-channel PWM drivers](https://www.amazon.com/SunFounder-PCA9685-Channel-Arduino-Raspberry/dp/B014KTSMLA) on I2C (0x40: legs C, D; 0x41: legs A, B), or a [CM-530](https://www.trossenrobotics.com/p/cm-530-robotis-servo-controller.aspx) for Dynamixel servos
 - MPU-9250 IMU, read through RTIMULib
-- Acrylic chassis: Fusion 360 files in [`CAD Files/`](../CAD%20Files)
+- Acrylic chassis: Fusion 360 files in [`model/cad/`](../model/cad); the full 3D model (URDF, MJCF, GLB) is in [`model/`](../model/README.md)
 
 ## Setup
 

@@ -125,6 +125,54 @@ def test_stand(m, render=None):
             from PIL import Image; Image.fromarray(r.render()).save(render); print("[render] saved", render)
     return d
 
+def test_exports(m):
+    """model/ (sim/export_model.py) matches the sim's model: MJCF, URDF and the stand keyframe."""
+    import os
+    M = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model")
+    stale = "model/ is out of date with venom_model.py: rerun sim/export_model.py"
+    mj = mujoco.MjModel.from_xml_path(os.path.join(M, "venom.xml"))
+    floor = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "floor")       # only in the sim's scene
+    robot_geoms = [g for g in range(m.ngeom) if g != floor]
+    assert (mj.nbody, mj.njnt, mj.ngeom) == (m.nbody, m.njnt, len(robot_geoms)), stale
+    for a in ("body_pos", "body_quat", "body_mass", "body_ipos", "body_inertia", "jnt_range"):
+        assert np.allclose(getattr(mj, a), getattr(m, a), atol=1e-6), f"{a}: {stale}"
+    for a in ("geom_pos", "geom_size", "geom_rgba"):
+        assert np.allclose(getattr(mj, a), getattr(m, a)[robot_geoms], atol=1e-6), f"{a}: {stale}"
+    # URDF, loaded by MuJoCo's own URDF parser: same mass and the same foot positions
+    urdf = open(os.path.join(M, "venom.urdf")).read().replace('<robot name="venom">',
+        '<robot name="venom"><mujoco><compiler meshdir="%s" strippath="false" discardvisual="false" '
+        'fusestatic="false" balanceinertia="false"/></mujoco>' % os.path.abspath(M), 1)
+    ur = mujoco.MjModel.from_xml_string(urdf)
+    assert abs(ur.body_mass.sum() - m.body_subtreemass[1]) < 1e-5, f"URDF mass: {stale}"
+    dm, du = mujoco.MjData(m), mujoco.MjData(ur)
+    rng = np.random.default_rng(0)
+    worst = 0.0
+    for _ in range(20):
+        dm.qpos[:7] = [0, 0, 0, 1, 0, 0, 0]
+        for n in vm.LEG_NAMES:
+            for j in ("yaw", "femur", "knee"):
+                jm = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, f"{j}_{n}")
+                q = rng.uniform(*m.jnt_range[jm])
+                dm.qpos[m.jnt_qposadr[jm]] = q
+                du.qpos[ur.jnt_qposadr[mujoco.mj_name2id(ur, mujoco.mjtObj.mjOBJ_JOINT, f"{j}_{n}")]] = q
+        mujoco.mj_forward(m, dm); mujoco.mj_forward(ur, du)
+        for n in vm.LEG_NAMES:
+            a = dm.site_xpos[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, f"tip_{n}")]
+            b = du.xpos[mujoco.mj_name2id(ur, mujoco.mjtObj.mjOBJ_BODY, f"foot_{n}")]
+            worst = max(worst, float(np.abs(a - b).max()))
+    assert worst < 1e-5, f"URDF foot tips off by {worst*1000:.3f} mm: {stale}"
+    # scene.xml: the robot stands still from the "stand" keyframe
+    sc = mujoco.MjModel.from_xml_path(os.path.join(M, "scene.xml"))
+    d = mujoco.MjData(sc)
+    mujoco.mj_resetDataKeyframe(sc, d, 0)
+    z0 = d.qpos[2]
+    while d.time < 1.0:
+        mujoco.mj_step(sc, d)
+    assert abs(d.qpos[2] - z0) < 0.005, f"stand keyframe sagged {abs(d.qpos[2] - z0)*100:.1f} cm"
+    print(f"exports: MJCF matches, URDF mass {ur.body_mass.sum():.3f} kg, foot tips within {worst*1e6:.1f} um; "
+          f"stand holds at {d.qpos[2]*100:.1f} cm")
+
+
 if __name__ == "__main__":
     m = vm.load()
     print(f"model: {m.nbody} bodies, {m.njnt} joints, {m.nu} actuators, mass {m.body_subtreemass[1]:.2f} kg")
@@ -132,4 +180,5 @@ if __name__ == "__main__":
     test_ik_range(m)
     test_gait_servo_range()
     test_stand(m, render=sys.argv[sys.argv.index("--render")+1] if "--render" in sys.argv else None)
+    test_exports(m)
     print("ALL OK")

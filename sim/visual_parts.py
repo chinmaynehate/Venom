@@ -3,7 +3,7 @@
 The physics model in venom_model.py stays simple (boxes / spheres carrying the masses); this module
 builds the meshes that are drawn, and a manifest saying which body each one rides on and where.
 Sources:
-  * CAD part files (CAD Files/*.f3d): frame top / base (plus the corner arms seen in the photos,
+  * CAD part files (model/cad/*.f3d): frame top / base (plus the corner arms seen in the photos,
     see cad/export_meshes.py), tibia side plates, end-effector (foot clamp), meshed from their
     B-rep faces by cad/brep_mesh.py.
   * Dynamixel AX-12A servos: procedural, from the published 32 x 50 x 40 mm body; horn axis
@@ -19,7 +19,7 @@ Sources:
     gaits use (check_clipping.py verifies it).
   * CM-510 controller (the photos show a CM-510): procedural box, buttons, LEDs, switch; size read
     off the photos.  Battery between the plates (photo: dark pack between them), size estimated.
-Everything is in metres.  Meshes are written to sim/assets/vis/ by build().
+Everything is in metres.  Meshes are written to model/meshes/vis/ by build().
 """
 import os, sys, json, math
 import numpy as np
@@ -29,7 +29,7 @@ from shapely.ops import unary_union
 from scipy.spatial.transform import Rotation as Rot
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "assets", "vis")
+OUT = os.path.join(HERE, "..", "model", "meshes", "vis")
 sys.path.insert(0, os.path.join(HERE, "cad"))
 
 # ---- colours (rgba) ----
@@ -207,7 +207,7 @@ def cad_tibia_plate():
 def cad_foot_clamp():
     """End-effector, leg frame: tip at x = 0, tines towards -x, width across y, centred in z."""
     import brep_mesh as bm
-    m = bm.slab_mesh(bm.main_blob(os.path.join(HERE, "..", "CAD Files", "end-effector.f3d")), axes=(2,))
+    m = bm.slab_mesh(bm.main_blob(os.path.join(HERE, "..", "model", "cad", "end-effector.f3d")), axes=(2,))
     T = np.eye(4); T[:3, :3] = [[0, -1, 0], [1, 0, 0], [0, 0, 1]]   # CAD (x, y, z) -> (y, -x, z)
     m.apply_transform(T)
     lo, hi = m.bounds
@@ -225,7 +225,7 @@ PARTS = {}
 
 
 def build(force=False):
-    """Write every visual mesh to sim/assets/vis/<name>.stl (cached)."""
+    """Write every visual mesh to model/meshes/vis/<name>.stl (cached)."""
     import venom_model as vm
     os.makedirs(OUT, exist_ok=True)
     defs = {
