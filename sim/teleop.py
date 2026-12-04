@@ -4,6 +4,7 @@
   .venv/bin/python sim/teleop.py --speed 5 --slope 10 --on-slope
   .venv/bin/python sim/teleop.py --rough 2                # bumpy ground ahead
   .venv/bin/python sim/teleop.py --terrain blocks --rough 4   # rubble; also stairs, hill
+  .venv/bin/python sim/teleop.py --terrain gravel            # 4 x 4 m of gravel and stones all round
 
 Keys (hold; a short tap runs one gait cycle):
   W           creep forward                  Shift+W    trot forward
@@ -229,8 +230,10 @@ def main():
     ap.add_argument("--slope", type=float, help="ramp of this many degrees ahead (+x)")
     ap.add_argument("--on-slope", action="store_true", help="start on the ramp")
     ap.add_argument("--rough", type=float, help="rough ground ahead: height in cm (bump / block height, stair rise)")
-    ap.add_argument("--terrain", default="bumps", choices=["bumps", "blocks", "stairs", "hill"],
-                    help="--rough style: smooth bumps, sharp-edged blocks, stairs, or bumps on a hill")
+    ap.add_argument("--terrain", default="bumps", choices=["bumps", "blocks", "stairs", "hill", "gravel"],
+                    help="--rough style: smooth bumps, sharp-edged blocks, stairs, bumps on a hill (a 2 m patch "
+                         "ahead), or gravel: a 4 x 4 m field of gravel, stones and rocks all round (--rough = "
+                         "tallest rock, default 3)")
     ap.add_argument("--hill-slope", type=float, default=10.0, help="--terrain hill: slope in degrees")
     ap.add_argument("--seed", type=int, default=1, help="--rough: which random layout")
     ap.add_argument("--level", action="store_true", help="start with slope levelling on")
@@ -249,6 +252,8 @@ def main():
         terrain = ("ramp", a.slope, x0, length)
     if a.rough:
         terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0, a.terrain, a.hill_slope)   # 2 m patch from 25 cm ahead
+    if a.terrain == "gravel":
+        terrain = ("gravel", (a.rough or 3) / 100, a.seed)
     world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     win = None if (a.script and not a.shot) else GameWindow(world)
     if win is not None:

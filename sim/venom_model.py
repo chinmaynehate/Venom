@@ -273,6 +273,42 @@ def terrain_heights(style, amp, seed, length, slope=0.0):
     raise ValueError(style)
 
 
+GRAVEL_SIZE = 4.0          # m, square gravel field centred on the start
+
+
+def gravel_heights(amp, seed, size=GRAVEL_SIZE, res=ROUGH_RES, pad=0.30):
+    """Gravel and stones over a size x size field centred on the robot's start: a dense layer of
+    pebbles (1.5-2.5 cm across radius, 10-30 % of amp), stones (2.5-5 cm, 30-70 %) about one per
+    12 x 12 cm, and a few rocks (6-12 cm, 80-100 %) about one per 60 x 60 cm, each a rounded
+    half-ellipsoid at a random angle.  amp = the tallest rock (m).  A flat pad of radius `pad`
+    around the start fades into the gravel, and the field's edges fade to the floor."""
+    rng = np.random.default_rng(seed)
+    n = int(round(size / res)) + 1
+    c = np.linspace(-size / 2, size / 2, n)
+    h = np.zeros((n, n))
+    def stone(cx, cy, rx, ry, a, ang):
+        r = max(rx, ry)
+        i0, i1 = np.searchsorted(c, [cy - r, cy + r]); j0, j1 = np.searchsorted(c, [cx - r, cx + r])
+        if i1 <= i0 or j1 <= j0:
+            return
+        dx = c[None, j0:j1] - cx; dy = c[i0:i1, None] - cy
+        u = (dx * np.cos(ang) + dy * np.sin(ang)) / rx; v = (-dx * np.sin(ang) + dy * np.cos(ang)) / ry
+        q = 1 - u * u - v * v
+        np.maximum(h[i0:i1, j0:j1], a * np.sqrt(np.clip(q, 0, None)), out=h[i0:i1, j0:j1])
+    area = size * size
+    for count, rr, aa in ((area / 0.03 ** 2, (0.015, 0.025), (0.10, 0.30)),
+                          (area / 0.12 ** 2, (0.025, 0.05), (0.30, 0.70)),
+                          (area / 0.60 ** 2, (0.06, 0.12), (0.80, 1.00))):
+        for _ in range(int(count)):
+            r = rng.uniform(*rr)
+            stone(rng.uniform(-size / 2, size / 2), rng.uniform(-size / 2, size / 2),
+                  r, r * rng.uniform(0.6, 1.0), amp * rng.uniform(*aa), rng.uniform(0, np.pi))
+    d = np.hypot(c[None, :], c[:, None])
+    edge = np.minimum(size / 2 - np.abs(c)[None, :], size / 2 - np.abs(c)[:, None])
+    h *= np.clip((d - pad) / 0.10, 0, 1) * np.clip(edge / 0.10, 0, 1)
+    return h
+
+
 def _rough_spec(terrain):
     """("rough", height m, seed, start_x, length[, style[, slope deg]])"""
     _, amp, seed, x0, length, *rest = terrain
@@ -282,17 +318,23 @@ def _rough_spec(terrain):
 
 
 def _terrain_assets(terrain):
-    if not terrain or terrain[0] != "rough":
+    if not terrain or terrain[0] not in ("rough", "gravel"):
         return ""
-    amp, seed, x0, length, style, slope = _rough_spec(terrain)
-    h = terrain_heights(style, amp, seed, length, slope)
+    if terrain[0] == "gravel":
+        _, amp, seed = terrain
+        h = gravel_heights(amp, seed)
+        length = width = GRAVEL_SIZE
+    else:
+        amp, seed, x0, length, style, slope = _rough_spec(terrain)
+        h = terrain_heights(style, amp, seed, length, slope)
+        width = ROUGH_WIDTH
     # the patch sits 1 mm below the floor (its flat parts would z-fight with it): store h + 1 mm
     top = h.max() + 0.001
     elev = " ".join(f"{v:.4f}" for v in ((h + 0.001) / top).ravel())
     return (f'\n    <hfield name="rough" nrow="{h.shape[0]}" ncol="{h.shape[1]}" '
-            f'size="{length / 2} {ROUGH_WIDTH / 2} {top:.5f} 0.01" elevation="{elev}"/>'
+            f'size="{length / 2} {width / 2} {top:.5f} 0.01" elevation="{elev}"/>'
             '\n    <texture name="rough" type="2d" builtin="checker" rgb1=".58 .55 .5" rgb2=".5 .47 .42" width="256" height="256"/>'
-            '\n    <material name="rough" texture="rough" texrepeat="12 8" reflectance=".02"/>')
+            f'\n    <material name="rough" texture="rough" texrepeat="{length * 8:g} {width * 8:g}" reflectance=".02"/>')
 
 
 def _terrain_xml(terrain):
@@ -301,9 +343,14 @@ def _terrain_xml(terrain):
       ("rough", height m, seed, start_x m, length m[, style[, slope deg]]): a heightfield
           patch ROUGH_WIDTH wide; style (terrain_heights) = bumps (smooth mounds, the
           default) | blocks (sharp-edged rubble) | stairs (height = step rise) | hill
-          (bumps on a ramp of `slope` deg)."""
+          (bumps on a ramp of `slope` deg)
+      ("gravel", tallest rock m, seed): a GRAVEL_SIZE square field of gravel, stones and
+          rocks all round the start (gravel_heights), to drive around on."""
     if not terrain:
         return ""
+    if terrain[0] == "gravel":
+        return ('\n    <geom name="rough" type="hfield" hfield="rough" pos="0 0 -0.001" '
+                'friction="1 .005 .0001" contype="1" conaffinity="1" material="rough"/>')
     if terrain[0] == "rough":
         amp, seed, x0, length, style, slope = _rough_spec(terrain)
         return (f'\n    <geom name="rough" type="hfield" hfield="rough" pos="{x0 + length / 2:.4f} 0 -0.001" '

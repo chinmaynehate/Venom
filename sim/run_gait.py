@@ -15,6 +15,7 @@ Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on 
   .venv/bin/python sim/run_gait.py --gait creep_dyn --rough 2 --seconds 60   # 2 cm bumps ahead
   .venv/bin/python sim/run_gait.py --gait creep --terrain stairs --rough 3     # also blocks, hill
   .venv/bin/python sim/run_gait.py --gait creep --terrain stairs --rough 4 --stance -19   # tall stance
+  .venv/bin/python sim/run_gait.py --gait creep --terrain gravel --rough 3    # gravel field all round
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -35,8 +36,10 @@ def main():
     ap.add_argument("--slope-start", type=float, default=0.35, help="ramp foot, metres ahead of the start")
     ap.add_argument("--slope-length", type=float, default=1.0, help="ramp length along the incline, metres")
     ap.add_argument("--rough", type=float, help="rough ground ahead: height in cm (bump / block height, stair rise)")
-    ap.add_argument("--terrain", default="bumps", choices=["bumps", "blocks", "stairs", "hill"],
-                    help="--rough style: smooth bumps, sharp-edged blocks, stairs, or bumps on a hill")
+    ap.add_argument("--terrain", default="bumps", choices=["bumps", "blocks", "stairs", "hill", "gravel"],
+                    help="--rough style: smooth bumps, sharp-edged blocks, stairs, bumps on a hill (a 2 m patch "
+                         "ahead), or gravel: a 4 x 4 m field of gravel, stones and rocks all round (--rough = "
+                         "tallest rock, default 3)")
     ap.add_argument("--hill-slope", type=float, default=10.0, help="--terrain hill: slope in degrees")
     ap.add_argument("--seed", type=int, default=1, help="--rough: which random layout")
     ap.add_argument("--stance", type=float, help="creep stance height z in cm (code: -17); e.g. -19 lifts the feet 5 cm, for stairs / rubble")
@@ -58,6 +61,8 @@ def main():
     terrain = ("ramp", a.slope, a.slope_start, a.slope_length) if a.slope else None
     if a.rough:
         terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0, a.terrain, a.hill_slope)   # 2 m patch from 25 cm ahead
+    if a.terrain == "gravel":
+        terrain = ("gravel", (a.rough or 3) / 100, a.seed)
     world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     world.show_trail = not a.no_trail
     if a.video and a.overview:
