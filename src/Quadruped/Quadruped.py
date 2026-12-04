@@ -16,6 +16,9 @@ class Quadruped:
     def __init__(self,servoIndexes=None):
         servo.init()                                #Open Port and Set Baud Rate
         self.Legs = [Leg(),Leg(),Leg(),Leg()]
+        lv = SlopeLevel()
+        for n in (A,B,C,D):             # foot position, for the touch-down feedback (StepInY_feedback)
+            self.Legs[n].footX, self.Legs[n].footY = lv.FOOT_X[n], lv.FOOT_Y[n]
         if servoIndexes!=None:
             self.setID(servoIndexes)
 
@@ -258,6 +261,7 @@ class Quadruped:
         # input("Step A Forward")
         self.Legs[A].StepInY_feedback(left_Y_MIN,left_Y_MAX)
         self.creep.currentYa = left_Y_MAX
+        self.holdBodyHeight()
         time.sleep(0.1)
         
         # input("Press Any Key to PushBack1")
@@ -270,6 +274,7 @@ class Quadruped:
         # input("Step C Forward")
         self.Legs[C].StepInY_feedback(-right_Y_MAX,-right_Y_MIN)
         self.creep.currentYc = -right_Y_MIN
+        self.holdBodyHeight()
 
         time.sleep(0.1)
 
@@ -277,6 +282,7 @@ class Quadruped:
         # input("Step D Forward")
         self.Legs[D].StepInY_feedback(left_Y_MIN,left_Y_MAX)
         self.creep.currentYd = left_Y_MAX
+        self.holdBodyHeight()
 
         time.sleep(0.1)
 
@@ -290,10 +296,26 @@ class Quadruped:
         # input("Step B Forward")
         self.Legs[B].StepInY_feedback(-right_Y_MAX,-right_Y_MIN)
         self.creep.currentYb = -right_Y_MIN
+        self.holdBodyHeight()
 
         time.sleep(0.1)
         
     
+
+    def holdBodyHeight(self):
+        # CREEP_DYN: each leg's stance height comes from its own touch-down, so on its own the
+        # body height drifts: a leg placed short lowers the body, the next foot then touches
+        # sooner and is placed short too, until every leg sits at the lift height and the feet
+        # no longer clear the ground.  So after each placement the four legs move together to
+        # keep their mean at the creep stance height; the differences between them, which
+        # follow the ground, stay.  Each leg stays within dropDownMax and touchDownClearance
+        # below its lift height.
+        y = [self.creep.currentYa, self.creep.currentYb, self.creep.currentYc, self.creep.currentYd]
+        shift = touchDownHoldGain*(self.creep.DEFAULT_Z - sum(leg.z for leg in self.Legs)/4)
+        for n in (A,B,C,D):
+            leg = self.Legs[n]
+            leg.z = max(dropDownMax, min(leg.Z_STEP_UP_HEIGHT - touchDownClearance, leg.z + shift))
+            leg.setLegPos(self.creep.DEFAULT_X, y[n], leg.z)
 
     def spotRotateLegY(self,leg,theta,direction):
         # Leg-frame y for a tangential foot offset theta (cm, + = along the turn).  Each leg's y
@@ -593,59 +615,51 @@ class Leg:
         time.sleep(self.STEP_UP_DELAY)
         self.y = to_y 
         
-        self.setLegPos(self.x,to_y,self.Z_STEP_UP_HEIGHT-2)
-        time.sleep(0.1)
-
-
-
-        initialYPR =imu.read()
-        ERROR_THRESH = 1.0
-        Kp = 0.1
-        # Check Drop Down Leg
-        currentZ = self.Z_STEP_UP_HEIGHT-2
-
+        # Touch-down search (CREEP_DYN).  The foot is lowered from the lift height in small
+        # steps until the IMU shows this leg's own corner of the body rising: the foot has met
+        # the ground and started to carry weight.  The rise of a corner at (footX, footY) from
+        # the body centre is  -footX*d(pitch) + footY*d(roll)  (pitch > 0 nose down, roll > 0
+        # left side up; signs as SlopeLevel), so a body sagging towards the lifted leg, or tilt
+        # from another leg settling, does not count as a touch-down.  The rise has to show on
+        # touchDownConfirm readings in a row (IMU noise).  The foot then stays touchDownPreload
+        # below where the touch-down started, so it carries its share of the weight (the old
+        # loop raised it until the 3-legged tilt came back, which left it just touching).
+        lv = SlopeLevel()
+        time.sleep(touchDownSettle)     # let the body settle on the other 3 legs first
+        _, p0, r0 = imu.read()
+        def cornerRise():
+            _, p, r = imu.read()
+            dp = math.radians(lv.PITCH_SIGN*(p - p0))
+            dr = math.radians(lv.ROLL_SIGN*(r - r0))
+            return -self.footX*dp + self.footY*dr         # cm
+        currentZ = self.Z_STEP_UP_HEIGHT
+        touchZ = None
+        confirm = 0
         while True:
-            currentYPR = imu.read()
-            error = ((initialYPR[1]-currentYPR[1])**2 + (initialYPR[2]-currentYPR[2])**2)**0.5
-            print("Error:",error," , currentZ:",currentZ)
-            # if(error>ERROR_THRESH):
-            #     break
-            if(error>ERROR_THRESH):
+            rise = cornerRise()
+            print("Corner rise:",rise," , currentZ:",currentZ)
+            if touchZ is None and rise > touchDownStart:
+                touchZ = currentZ + dropDownIncrements      # first sign of contact
+            if rise > touchDownRise:
+                confirm += 1
+                if confirm >= touchDownConfirm:
+                    break
+            else:
+                confirm = 0
+            if currentZ <= dropDownMax:     # bound: no ground found within reach, stop lowering
                 break
-            if currentZ<=dropDownMax:       # bound: no ground found within reach, stop lowering
-                break
-            print("Looking for Base Unstability")
+            currentZ -= dropDownIncrements
             self.setLegPos(self.x,to_y,currentZ)
-            # input("Press Any Key to Drop Down")
-            currentZ-=dropDownIncrements
-            time.sleep(dropDownDelay)    
-
-        Kp=0.3
-        ERROR_THRESH=0.4
-        while True:
-            currentYPR = imu.read()
-            error = ((initialYPR[1]-currentYPR[1])**2 + (initialYPR[2]-currentYPR[2])**2)**0.5
-            correction = Kp*error
-            print("Error:",error," , currentZ:",currentZ," , correction:",correction)
-            if(error<ERROR_THRESH):
-                break
-            if currentZ>=self.Z_STEP_UP_HEIGHT:     # bound: never raise above the step height
-                currentZ=self.Z_STEP_UP_HEIGHT      # (on bumps the tilt may come from another
-                break                               # leg, and the error never drops)
-
-            
-            # print("Stabilizing Base")
-            self.setLegPos(self.x,to_y,currentZ)
-            # input("Stabilizing Base ,Press Any key to go Up")
-            currentZ+=correction
-            time.sleep(dropDownDelay)    
+            time.sleep(dropDownDelay)
+        if touchZ is not None:
+            currentZ = max(currentZ, touchZ - touchDownPreload)
 
         self.z=currentZ
         
         # input("Press Any Key:Leg Drop")
         # Drop Down the Leg
         self.setLegPos(self.x,to_y,self.z)
-        input("DropDown Complete")
+        # input("DropDown Complete")
         time.sleep(self.STEP_UP_DELAY)
 
 if __name__=="__main__":
