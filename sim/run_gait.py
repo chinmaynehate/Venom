@@ -11,6 +11,7 @@ Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on 
   Keyboard driving: sim/teleop.py
   .venv/bin/python sim/run_gait.py --gait creep_dyn --slope 10 --seconds 120   # ramp ahead
   .venv/bin/mjpython sim/run_gait.py --gait creep --slope 10 --on-slope --view  # start on the ramp
+  .venv/bin/python sim/run_gait.py --gait creep --slope 15 --on-slope --level   # IMU slope levelling
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -30,6 +31,7 @@ def main():
     ap.add_argument("--slope", type=float, help="put a ramp of this many degrees ahead of the robot")
     ap.add_argument("--slope-start", type=float, default=0.35, help="ramp foot, metres ahead of the start")
     ap.add_argument("--slope-length", type=float, default=1.0, help="ramp length along the incline, metres")
+    ap.add_argument("--level", action="store_true", help="slope levelling on (Quadruped.levelBody from the IMU)")
     ap.add_argument("--on-slope", action="store_true", help="start already on the ramp, tilted with it")
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--view", action="store_true", help="live 3D viewer in real time (close it to stop)")
@@ -73,6 +75,7 @@ def main():
         venom = Quadruped(k.servoId)
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
+        venom.slopeLevelling = a.level
         venom.go2CreepStartPosition()
         world.snap_to_ctrl(start_z, start_pitch)
         world.advance(a.settle)

@@ -9,6 +9,7 @@ Keys (hold; a short tap runs one gait cycle):
   S           trot backward (TROT_BACK)
   A / D       sideways creep left / right (CreepSide)
   Q / E       spot rotate left / right (SpotRotate)
+  L           slope levelling on / off (Quadruped.levelBody, from the IMU)
   + / -       sim speed up / down          R  reset      T  trail on/off      C  clear trail
   mouse       left-drag orbit, right-drag pan, scroll zoom              Esc  quit
 
@@ -27,7 +28,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import hw_sim
 
 HELP = ("W creep   Shift+W trot   W+A/W+D turn   S back\n"
-        "A/D sideways   Q/E spot rotate   +/- speed\n"
+        "A/D sideways   Q/E spot rotate   L levelling   +/- speed\n"
         "R reset   T trail   C clear trail   Esc quit")
 
 
@@ -87,6 +88,7 @@ class GameWindow:
         self.taps = set()            # keys pressed since the last gait choice (short taps count)
         self.events = []             # 'reset', 'clear'
         self.status = ""
+        self.level_text = "off"
         self._next_render = 0.0
         self._mouse = None
         glfw.set_key_callback(self.win, self._on_key)
@@ -148,6 +150,8 @@ class GameWindow:
             w.time_scale = max(0.25, w.time_scale / 1.5)
         elif key == g.KEY_R:
             self.events.append("reset")
+        elif key == g.KEY_L:
+            self.events.append("level")
         elif key == g.KEY_T:
             w.show_trail = not w.show_trail
         elif key == g.KEY_C:
@@ -179,8 +183,8 @@ class GameWindow:
             w.draw_trail(self.scn, max_segments=400)
         mujoco.mjr_render(vp, self.scn, self.ctx)
         p, yaw, roll, pitch = w.trunk_pose()
-        left = "Gait\nSpeed\nSim time\nPosition\nHeading\nTilt"
-        right = (f"{self.status}\n{w.time_scale:.2g}x\n{w.d.time:.1f} s\n"
+        left = "Gait\nLevelling\nSpeed\nSim time\nPosition\nHeading\nTilt"
+        right = (f"{self.status}\n{self.level_text}\n{w.time_scale:.2g}x\n{w.d.time:.1f} s\n"
                  f"x {p[0]*100:+.0f} cm, y {p[1]*100:+.0f} cm\n{yaw:+.0f} deg\n"
                  f"roll {roll:+.0f}, pitch {pitch:+.0f} deg")
         mujoco.mjr_overlay(mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT, vp, left, right, self.ctx)
@@ -216,6 +220,7 @@ def main():
     ap.add_argument("--speed", type=float, default=3.0, help="sim seconds per real second")
     ap.add_argument("--slope", type=float, help="ramp of this many degrees ahead (+x)")
     ap.add_argument("--on-slope", action="store_true", help="start on the ramp")
+    ap.add_argument("--level", action="store_true", help="start with slope levelling on")
     ap.add_argument("--script", help="headless: scripted keys, e.g. 'w:8,wd:8,q:6,a:6,s:5'")
     ap.add_argument("--video", help="with --script: save a video")
     ap.add_argument("--shot", help="with --script: show the game window too, save its last frame (png)")
@@ -250,9 +255,11 @@ def main():
         venom = Quadruped(k.servoId)
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
+        venom.slopeLevelling = a.level
 
         def reset():
             mujoco.mj_resetData(world.m, world.d)
+            venom.levelPitch = venom.levelRoll = 0.0
             venom.go2CreepStartPosition()
             world.snap_to_ctrl(start_z, pitch)
             world.reset_trail()
@@ -270,7 +277,15 @@ def main():
                     if ui.events:
                         if "reset" in ui.events:
                             reset(); family = "creep"
+                        if ui.events.count("level") % 2:
+                            venom.slopeLevelling = not venom.slopeLevelling
+                            if not venom.slopeLevelling:
+                                venom.levelPitch = venom.levelRoll = 0.0
+                                venom.go2CreepStartPosition(); world.advance(0.3)
                         ui.events.clear()
+                    if win is not None:
+                        win.level_text = (f"on  (body {venom.levelPitch:+.0f} pitch, {venom.levelRoll:+.0f} roll)"
+                                          if venom.slopeLevelling else "off")
                     gait = choose(ui.keys_for_next_cycle())
                     if gait is None:
                         status("standing")

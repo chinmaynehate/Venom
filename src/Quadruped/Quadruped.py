@@ -28,6 +28,10 @@ class Quadruped:
         self.trot = Trot()
         self.spotRotate = SpotRotate()
         self.creepSide = CreepSide()
+        self.slopeLevel = SlopeLevel()
+        self.slopeLevelling = False     # True: levelBody() before each creep / side / spot cycle
+        self.levelPitch = 0.0           # current body correction (deg), built up from the IMU
+        self.levelRoll = 0.0
 
     def setID(self,ID):
         for i in range(0,4):
@@ -411,10 +415,43 @@ class Quadruped:
             [sign[n]*p[n] for n in (A,B,C,D)]
         self.spotRotateDirection = None
 
+    def levelBody(self):
+        # Slope levelling: keep the body level on an incline by giving each leg its own stance
+        # height.  The IMU's remaining pitch / roll is added to the correction (an integral
+        # controller: GAIN of the error per call), and each leg's z follows the ground height
+        # under its foot: z = -x*tan(pitch) + y*tan(roll) for a foot at (x, y) from the centre.
+        # The legs can only get longer than Z_TOP (see SlopeLevel), so the shortest leg stays
+        # at Z_TOP and the others lengthen, down to Z_BOTTOM; past that the body is levelled as
+        # far as the legs reach.  The step lift stays STEP_HEIGHT above each leg's own stance.
+        lv = self.slopeLevel
+        _, pitch, roll = imu.read()
+        clamp = lambda v: max(-lv.MAX_ANGLE, min(lv.MAX_ANGLE, v))
+        self.levelPitch = clamp(self.levelPitch + lv.GAIN*lv.PITCH_SIGN*pitch)
+        self.levelRoll = clamp(self.levelRoll + lv.GAIN*lv.ROLL_SIGN*roll)
+        tp, tr = math.tan(math.radians(self.levelPitch)), math.tan(math.radians(self.levelRoll))
+        dz = [-lv.FOOT_X[n]*tp + lv.FOOT_Y[n]*tr for n in (A,B,C,D)]
+        spread = max(dz) - min(dz)
+        if spread > lv.Z_TOP - lv.Z_BOTTOM:
+            # beyond what the legs can reach: scale the correction back to the reachable tilt,
+            # and keep that (anti wind-up, so it reacts at once when the slope eases or reverses)
+            f = (lv.Z_TOP - lv.Z_BOTTOM)/spread
+            tp, tr, dz = tp*f, tr*f, [v*f for v in dz]
+            self.levelPitch, self.levelRoll = math.degrees(math.atan(tp)), math.degrees(math.atan(tr))
+        top = max(dz)
+        y = [self.creep.currentYa, self.creep.currentYb, self.creep.currentYc, self.creep.currentYd]
+        for n in (A,B,C,D):
+            z = max(lv.Z_BOTTOM, lv.Z_TOP + dz[n] - top)
+            self.Legs[n].z = z
+            self.Legs[n].Z_STEP_UP_HEIGHT = z + lv.STEP_HEIGHT
+            self.Legs[n].setLegPos(self.creep.DEFAULT_X, y[n], z)
+        time.sleep(0.3)
+
     def walk(self,Mode,diffFactor=None):
         self.go2CreepStartPosition()
         # input("Press Enter")
         while True:
+            if self.slopeLevelling and Mode not in (TROT, TROT_BACK, CREEP_DYN):
+                self.levelBody()
             if Mode == CREEP:
                 self.Creep(diffFactor)
             elif Mode == TROT:
@@ -440,6 +477,8 @@ class Quadruped:
                 quit()
 
     def walkOnce(self,Mode,command=None,diffFactor=None):
+        if self.slopeLevelling and Mode not in (TROT, TROT_BACK, CREEP_DYN):
+            self.levelBody()
         if Mode == CREEP:
             self.Creep(diffFactor)
         elif Mode == TROT:
