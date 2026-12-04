@@ -55,6 +55,7 @@ class SimWorld:
         self.yaw_turned, self._last_yaw = 0.0, None   # accumulated heading change (deg, + = left)
         self.trail = []                  # (t, x, y, z, yaw deg) of the whole-body CoM: drawn in 3D
         self.show_trail = True
+        self.goal = None                 # (x, y, z, radius) m: drawn as a flag in a ring (demos walk to it)
         self._trail_drawn = -1
         self.log = []                    # (t, x, y, z) trunk samples
         self.support_margins = []        # (feet down, CoM margin inside support polygon in m | None)
@@ -135,10 +136,10 @@ class SimWorld:
         if not self.viewer.is_running():
             raise StopSim()
         self.viewer.cam.lookat[:2] = 0.95 * self.viewer.cam.lookat[:2] + 0.05 * self.d.qpos[:2]
-        if self.show_trail and self._trail_drawn != len(self.trail):
+        if (self.show_trail or self.goal) and self._trail_drawn != len(self.trail):
             with self.viewer.lock():
                 self.viewer.user_scn.ngeom = 0
-                self.draw_trail(self.viewer.user_scn)
+                self.draw_markers(self.viewer.user_scn)
             self._trail_drawn = len(self.trail)
         self.viewer.sync()
         # pace: sim time runs time_scale x wall-clock time (re-anchored when the scale changes,
@@ -181,8 +182,7 @@ class SimWorld:
     def _frame(self):
         self.cam.lookat[:] = 0.9 * self.cam.lookat + 0.1 * np.array([*self.d.qpos[:2], 0.10])
         self.renderer.update_scene(self.d, self.cam)
-        if self.show_trail:
-            self.draw_trail(self.renderer.scene)
+        self.draw_markers(self.renderer.scene)
         self.frames.append(self.renderer.render().copy())
 
     # ---- trajectory trail ----
@@ -197,6 +197,35 @@ class SimWorld:
 
     def reset_trail(self):
         self.trail.clear(); self._trail_drawn = -1
+
+    def set_goal(self, x, y, radius=0.10):
+        """Put the goal flag at (x, y) m, on the ground (found with a ray from above)."""
+        geomid = np.zeros(1, np.int32)
+        h = mujoco.mj_ray(self.m, self.d, np.array([x, y, 2.0]), np.array([0, 0, -1.0]), None, 1, -1, geomid)
+        self.goal = (x, y, 2.0 - h if h >= 0 else 0.0, radius)
+        self._trail_drawn = -1
+
+    GOAL_RGBA = np.array([1.0, 0.75, 0.05, 1.0], dtype=np.float32)
+
+    def draw_markers(self, scn, max_segments=1500):
+        """The goal flag (if any) and the CoM trail (if shown)."""
+        if self.goal is not None:
+            self.draw_goal(scn)
+        if self.show_trail:
+            self.draw_trail(scn, max_segments)
+
+    def draw_goal(self, scn):
+        """A flag on a pole at the goal, in a flat ring of the reach radius."""
+        x, y, z, r = self.goal
+        parts = [(mujoco.mjtGeom.mjGEOM_CYLINDER, [r, 0.002, 0], [x, y, z + 0.002], [1.0, 0.75, 0.05, 0.35]),
+                 (mujoco.mjtGeom.mjGEOM_CYLINDER, [0.006, 0.15, 0], [x, y, z + 0.15], [0.9, 0.9, 0.9, 1]),
+                 (mujoco.mjtGeom.mjGEOM_BOX, [0.045, 0.003, 0.03], [x + 0.045, y, z + 0.27], self.GOAL_RGBA)]
+        for kind, size, pos, rgba in parts:
+            if scn.ngeom >= scn.maxgeom:
+                return
+            mujoco.mjv_initGeom(scn.geoms[scn.ngeom], kind, np.array(size, float), np.array(pos, float),
+                                np.eye(3).ravel(), np.array(rgba, dtype=np.float32))
+            scn.ngeom += 1
 
     def draw_trail(self, scn, max_segments=1500):
         """Draw the CoM path as a thin line at the CoM's height (+ a green start dot) into an

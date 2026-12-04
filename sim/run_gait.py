@@ -3,12 +3,18 @@
   .venv/bin/python sim/run_gait.py --gait creep --seconds 20 --video sim/creep.mp4
   .venv/bin/mjpython sim/run_gait.py --gait creep --view      # live 3D viewer (macOS: mjpython)
   .venv/bin/python sim/run_gait.py --gait creep_turn_left --seconds 60 --plot path.png
+Each run walks to a goal (yellow flag) and stops there: by default a point ahead of the gait
+(1 m ahead for creep / trot, the top of a ramp, 1 m into rough ground, 1 m back for trot_back,
+50 cm sideways, a point on the creep turn's 86 cm circle) or, for a spot rotate, a flag 120 deg
+round to face.  The gait runs open loop (no steering: sim/demo.py steers), so it stops within
+--reach of the goal, or once it has passed the goal (closest approach) - the miss is printed.
+--goal X,Y sets another point, --no-goal runs for --seconds instead (--seconds caps a goal run).
 The whole-body CoM's path is drawn at CoM height (videos and viewer; --no-trail turns it off).
 Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on the spot)
        | creep_turn_left | creep_turn_right (creep forward while turning; --diff sets how sharp)
        | creep_dyn (creep with IMU touch-down feedback: Creep_w_bump)
        | side_left | side_right (sideways creep: CreepSide)
-  Keyboard driving: sim/teleop.py
+  Autonomous walk to a goal with steering: sim/demo.py.   Keyboard driving: sim/teleop.py
   .venv/bin/python sim/run_gait.py --gait creep_dyn --slope 10 --seconds 120   # ramp ahead
   .venv/bin/mjpython sim/run_gait.py --gait creep --slope 10 --on-slope --view  # start on the ramp
   .venv/bin/python sim/run_gait.py --gait creep --slope 15 --on-slope --level   # IMU slope levelling
@@ -26,7 +32,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gait", default="creep", choices=["creep", "trot", "trot_back", "spot_rotate_left", "spot_rotate_right",
                                          "creep_turn_left", "creep_turn_right", "creep_dyn", "side_left", "side_right"])
-    ap.add_argument("--seconds", type=float, default=15.0)
+    ap.add_argument("--seconds", type=float, help="run time (default 15 s with --no-goal; cap of 300 s on a goal run)")
+    ap.add_argument("--goal", help="goal x,y in metres from the start (x forward, y left); default per gait / terrain")
+    ap.add_argument("--no-goal", action="store_true", help="no goal: run the gait for --seconds")
+    ap.add_argument("--reach", type=float, default=0.10, help="goal reached within this many metres")
     ap.add_argument("--video")
     ap.add_argument("--diff", type=float, help="turn factor 0..1 for creep_turn_* (default: Creep.TURN_FACTOR)")
     ap.add_argument("--plot", help="save a top-down plot of the path (png)")
@@ -50,6 +59,8 @@ def main():
     ap.add_argument("--speed", type=float, default=1.0, help="viewer: sim seconds per real second (e.g. 4)")
     a = ap.parse_args()
 
+    if a.seconds is None:
+        a.seconds = 15.0 if a.no_goal else 300.0
     start_z, start_pitch = 0.19, 0.0
     if a.slope and a.on_slope:
         # ramp foot 30 cm behind the start (clear of the hind feet), so the robot starts on the
@@ -63,6 +74,26 @@ def main():
         terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0, a.terrain, a.hill_slope)   # 2 m patch from 25 cm ahead
     if a.terrain == "gravel":
         terrain = ("gravel", (a.rough or 3) / 100, a.seed)
+    goal = face = None                                       # goal point (m, from the start) / bearing to face
+    if a.goal:
+        goal = tuple(float(v) for v in a.goal.split(","))
+    elif not a.no_goal:
+        sgn = -1 if a.gait.endswith("right") else 1
+        if a.gait.startswith("spot_rotate"):
+            face = 120 * sgn
+            goal = (0.6 * math.cos(math.radians(face)), 0.6 * math.sin(math.radians(face)))
+        elif a.gait.startswith("creep_turn"):
+            goal = (0.80, 0.36 * sgn)                          # 60 deg round its 86 cm circle
+        elif a.gait.startswith("side"):
+            goal = (0.0, 0.5 * sgn)
+        elif a.gait == "trot_back":
+            goal = (-1.0, 0.0)
+        elif a.slope:                                          # top of the ramp
+            goal = ((a.slope_start + a.slope_length * math.cos(math.radians(a.slope))) - 0.15, 0.0)
+        elif a.rough and a.terrain != "gravel":
+            goal = (0.25 + 1.0, 0.0)                           # 1 m into the rough patch
+        else:
+            goal = (1.0, 0.0)
     world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     world.show_trail = not a.no_trail
     if a.video and a.overview:
@@ -77,7 +108,7 @@ def main():
         if a.overview:
             world.viewer.cam.distance, world.viewer.cam.elevation = 1.5, -55
         world.viewer.cam.lookat[:] = [0, 0, start_z - 0.09]
-        if "--seconds" not in sys.argv:
+        if "--seconds" not in sys.argv and a.no_goal:
             a.seconds = 1e9                                   # run until the window is closed
     with hw_sim.install(world):
         with contextlib.redirect_stdout(io.StringIO()):          # silence "Connecting to the I2C Bus..."
@@ -107,10 +138,32 @@ def main():
         world.t_limit = t0 + a.seconds
         robot_out = io.StringIO()                                # the gait code's own prints
         com0 = world.d.subtree_com[world._trunk].copy()
+        reached, closest = None, float("inf")
+        if goal:
+            g = (p0[0] + goal[0], p0[1] + goal[1])
+            world.set_goal(*g, a.reach)
         try:
             with contextlib.redirect_stdout(robot_out):
                 while True:
                     venom.walkOnce(mode, diffFactor=a.diff)      # same gait code as on the robot
+                    if not goal:
+                        continue
+                    p, yaw_now, *_ = world.trunk_pose()
+                    d = math.hypot(g[0] - p[0], g[1] - p[1])
+                    if face is not None:                         # spot rotate: facing the flag?
+                        off = (math.degrees(math.atan2(g[1] - p[1], g[0] - p[0])) - yaw_now + 180) % 360 - 180
+                        if abs(off) < 7:
+                            reached = f"facing the goal ({off:+.0f} deg) at {world.d.time - t0:.0f} s"
+                            break
+                        continue
+                    if d < a.reach:
+                        reached = f"reached at {world.d.time - t0:.0f} s ({d*100:.0f} cm off)"
+                        break
+                    if closest < 2.5 * a.reach and d > closest + 0.02:   # going away again: passed it
+                        reached = f"passed at {world.d.time - t0:.0f} s, closest {closest*100:.0f} cm (open loop, no steering)"
+                        break
+                    closest = min(closest, d)
+                world.advance(1.0)                               # stand at the goal a moment
         except hw_sim.StopSim:
             pass
     p1, yaw, roll, pitch = world.trunk_pose()
@@ -124,6 +177,9 @@ def main():
           f"final height={p1[2]*100:.1f} cm yaw={yaw:.1f}\n"
           f"turned {(yaw - yaw0 + 180) % 360 - 180:+.1f} deg net ({world.yaw_turned:+.0f} deg total, "
           f"{world.yaw_turned / max(world.d.time - t0, 1e-9):+.1f} deg/s; + = left / counter-clockwise)\npeak tilt={world.max_tilt:.1f} deg (roll/pitch), final roll={roll:.1f} pitch={pitch:.1f}")
+    if goal:
+        print(f"goal ({goal[0]:+.2f}, {goal[1]:+.2f}) m: " + (reached or
+              f"NOT reached in {world.d.time - t0:.0f} s, {math.hypot(p0[0] + goal[0] - p1[0], p0[1] + goal[1] - p1[1])*100:.0f} cm away"))
     sm = world.support_margins
     if sm:
         import numpy as np

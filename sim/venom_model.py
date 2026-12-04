@@ -278,8 +278,8 @@ GRAVEL_SIZE = 4.0          # m, square gravel field centred on the start
 
 def gravel_heights(amp, seed, size=GRAVEL_SIZE, res=ROUGH_RES, pad=0.30):
     """Gravel and stones over a size x size field centred on the robot's start: a dense layer of
-    pebbles (1.5-2.5 cm across radius, 10-30 % of amp), stones (2.5-5 cm, 30-70 %) about one per
-    12 x 12 cm, and a few rocks (6-12 cm, 80-100 %) about one per 60 x 60 cm, each a rounded
+    pebbles (1.5-2.5 cm radius, 10-30 % of amp), stones (2.5-5 cm, 30-70 %) about one per
+    10 x 10 cm, and rocks (6-12 cm, 80-100 %) about one per 35 x 35 cm, each a rounded
     half-ellipsoid at a random angle.  amp = the tallest rock (m).  A flat pad of radius `pad`
     around the start fades into the gravel, and the field's edges fade to the floor."""
     rng = np.random.default_rng(seed)
@@ -297,8 +297,8 @@ def gravel_heights(amp, seed, size=GRAVEL_SIZE, res=ROUGH_RES, pad=0.30):
         np.maximum(h[i0:i1, j0:j1], a * np.sqrt(np.clip(q, 0, None)), out=h[i0:i1, j0:j1])
     area = size * size
     for count, rr, aa in ((area / 0.03 ** 2, (0.015, 0.025), (0.10, 0.30)),
-                          (area / 0.12 ** 2, (0.025, 0.05), (0.30, 0.70)),
-                          (area / 0.60 ** 2, (0.06, 0.12), (0.80, 1.00))):
+                          (area / 0.10 ** 2, (0.025, 0.05), (0.30, 0.70)),
+                          (area / 0.35 ** 2, (0.06, 0.12), (0.80, 1.00))):
         for _ in range(int(count)):
             r = rng.uniform(*rr)
             stone(rng.uniform(-size / 2, size / 2), rng.uniform(-size / 2, size / 2),

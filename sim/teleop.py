@@ -23,14 +23,15 @@ takes effect when the current cycle ends.  Switching between gait families goes 
 code's own go2CreepStartPosition() where the next gait needs the creep stance (after a trot,
 and into creep from a spot rotate or a sideways creep).
 
-Headless test / demo video:
-  .venv/bin/python sim/teleop.py --script "w:8,wd:8,q:6,a:6,s:5" --video sim/teleop_demo.mp4
+Manual driving only.  The demos (videos, autonomous walking) are sim/demo.py.
+Headless test of the key handling (no window): --script "w:8,wd:8,q:6,a:6,s:5"
 """
 import argparse, contextlib, io, math, os, sys, time
 import numpy as np
 import mujoco
 sys.path.insert(0, os.path.dirname(__file__))
 import hw_sim
+from sim_window import SimWindow, FAMILY, mode_ids, needs_creep_stance
 
 HELP = ("W creep   Shift+W trot   W+A/W+D turn   S back\n"
         "A/D sideways   Q/E spot rotate   L levelling   H tall stance\n"
@@ -55,76 +56,19 @@ def choose(k):
     return None
 
 
-FAMILY = {"creep": "creep", "creep_turn_left": "creep", "creep_turn_right": "creep",
-          "trot": "trot", "trot_back": "trot", "spot_rotate_left": "spot", "spot_rotate_right": "spot",
-          "side_left": "side", "side_right": "side"}
+class GameWindow(SimWindow):
+    """SimWindow plus the driving keys (held keys are read once per gait cycle; taps count)."""
 
-
-def needs_creep_stance(prev, new):
-    """The creep-family gaits start from the creep stance; spot rotate / sideways start from the
-    creep's foot record, which a trot does not keep."""
-    return (prev == "trot" and new != "trot") or (new == "creep" and prev in ("spot", "side"))
-
-
-class GameWindow:
-    """A GLFW window with the same interface hw_sim's viewer pacing uses (is_running, sync,
-    lock, cam, user_scn), plus the keyboard state."""
-    KEYS = None
-
-    def __init__(self, world, size=(1280, 800)):
-        import glfw
-        self.glfw, self.world = glfw, world
-        if not glfw.init():
-            raise RuntimeError("GLFW init failed")
-        glfw.window_hint(glfw.SAMPLES, 4)
-        self.win = glfw.create_window(*size, "Venom - keyboard drive", None, None)
-        glfw.make_context_current(self.win)
-        glfw.swap_interval(0)
-        m = world.m
-        self.scn = mujoco.MjvScene(m, maxgeom=20000)
-        self.user_scn = mujoco.MjvScene(m, maxgeom=1)       # hw_sim draws a trail here; unused
-        self.ctx = mujoco.MjrContext(m, mujoco.mjtFontScale.mjFONTSCALE_150)
-        self.opt, self.pert = mujoco.MjvOption(), mujoco.MjvPerturb()
-        self.cam = mujoco.MjvCamera()
-        self.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
-        self.cam.trackbodyid = world._trunk
-        self.cam.distance, self.cam.azimuth, self.cam.elevation = 1.0, 135, -25
-        self.KEYS = {"w": glfw.KEY_W, "a": glfw.KEY_A, "s": glfw.KEY_S, "d": glfw.KEY_D,
-                     "q": glfw.KEY_Q, "e": glfw.KEY_E}
+    def __init__(self, world):
+        super().__init__(world, "Venom - keyboard drive", HELP)
+        g = self.glfw
+        self.KEYS = {"w": g.KEY_W, "a": g.KEY_A, "s": g.KEY_S, "d": g.KEY_D, "q": g.KEY_Q, "e": g.KEY_E}
         self.taps = set()            # keys pressed since the last gait choice (short taps count)
-        self.events = []             # 'reset', 'clear'
+        self.events = []             # 'reset', 'level', 'stance'
         self.status = ""
         self.level_text = "off"
         self.stance_text = ""
-        self._next_render = 0.0
-        self._mouse = None
-        glfw.set_key_callback(self.win, self._on_key)
-        glfw.set_mouse_button_callback(self.win, self._on_button)
-        glfw.set_cursor_pos_callback(self.win, self._on_move)
-        glfw.set_scroll_callback(self.win, self._on_scroll)
 
-    # -- hw_sim viewer interface --
-    def is_running(self):
-        return not self.glfw.window_should_close(self.win)
-
-    def lock(self):
-        return contextlib.nullcontext()
-
-    def sync(self):
-        self.glfw.poll_events()
-        now = time.perf_counter()
-        if now >= self._next_render:
-            self.render()
-            # a frame costs ~18 ms at Retina size with shadows: give drawing at most ~half the
-            # time (<= 60 fps), the rest goes to the physics so the sim keeps --speed
-            cost = time.perf_counter() - now
-            self._next_render = now + max(1 / 60, 2 * cost)
-
-    def close(self):
-        self.glfw.destroy_window(self.win)
-        self.glfw.terminate()
-
-    # -- input --
     def held(self):
         g = self.glfw
         k = {n for n, code in self.KEYS.items() if g.get_key(self.win, code) == g.PRESS}
@@ -139,66 +83,24 @@ class GameWindow:
         self.taps = set()
         return k
 
-    def _on_key(self, win, key, scancode, action, mods):
+    def on_key(self, key, mods):
         g = self.glfw
-        if action != g.PRESS:
-            return
         for n, code in self.KEYS.items():
             if key == code:
                 self.taps.add(n)
                 if mods & g.MOD_SHIFT:
                     self.taps.add("shift")
-        w = self.world
-        if key == g.KEY_ESCAPE:
-            g.set_window_should_close(win, True)
-        elif key in (g.KEY_EQUAL, g.KEY_KP_ADD):
-            w.time_scale = min(10.0, w.time_scale * 1.5)
-        elif key in (g.KEY_MINUS, g.KEY_KP_SUBTRACT):
-            w.time_scale = max(0.25, w.time_scale / 1.5)
-        elif key == g.KEY_R:
+        if key == g.KEY_R:
             self.events.append("reset")
         elif key == g.KEY_L:
             self.events.append("level")
         elif key == g.KEY_H:
             self.events.append("stance")
-        elif key == g.KEY_T:
-            w.show_trail = not w.show_trail
-        elif key == g.KEY_C:
-            w.reset_trail()
+        else:
+            super().on_key(key, mods)
 
-    def _on_button(self, win, button, action, mods):
-        self._mouse = (button, *self.glfw.get_cursor_pos(win)) if action == self.glfw.PRESS else None
-
-    def _on_move(self, win, x, y):
-        if self._mouse is None:
-            return
-        button, x0, y0 = self._mouse
-        self._mouse = (button, x, y)
-        h = self.glfw.get_window_size(win)[1]
-        act = (mujoco.mjtMouse.mjMOUSE_ROTATE_V if button == self.glfw.MOUSE_BUTTON_LEFT
-               else mujoco.mjtMouse.mjMOUSE_MOVE_V)
-        mujoco.mjv_moveCamera(self.world.m, act, (x - x0) / h, (y - y0) / h, self.cam)
-
-    def _on_scroll(self, win, dx, dy):
-        mujoco.mjv_moveCamera(self.world.m, mujoco.mjtMouse.mjMOUSE_ZOOM, 0, -0.05 * dy, self.cam)
-
-    # -- drawing --
-    def render(self):
-        w = self.world
-        fw, fh = self.glfw.get_framebuffer_size(self.win)
-        vp = mujoco.MjrRect(0, 0, fw, fh)
-        mujoco.mjv_updateScene(w.m, w.d, self.opt, self.pert, self.cam, mujoco.mjtCatBit.mjCAT_ALL, self.scn)
-        if w.show_trail:
-            w.draw_trail(self.scn, max_segments=400)
-        mujoco.mjr_render(vp, self.scn, self.ctx)
-        p, yaw, roll, pitch = w.trunk_pose()
-        left = "Gait\nLevelling\nStance\nSpeed\nSim time\nPosition\nHeading\nTilt"
-        right = (f"{self.status}\n{self.level_text}\n{self.stance_text}\n{w.time_scale:.2g}x\n{w.d.time:.1f} s\n"
-                 f"x {p[0]*100:+.0f} cm, y {p[1]*100:+.0f} cm\n{yaw:+.0f} deg\n"
-                 f"roll {roll:+.0f}, pitch {pitch:+.0f} deg")
-        mujoco.mjr_overlay(mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_TOPLEFT, vp, left, right, self.ctx)
-        mujoco.mjr_overlay(mujoco.mjtFont.mjFONT_NORMAL, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT, vp, HELP, "", self.ctx)
-        self.glfw.swap_buffers(self.win)
+    def hud_rows(self):
+        return [("Gait", self.status), ("Levelling", self.level_text), ("Stance", self.stance_text)]
 
 
 class ScriptInput:
@@ -239,8 +141,7 @@ def main():
     ap.add_argument("--level", action="store_true", help="start with slope levelling on")
     ap.add_argument("--tall", action="store_true", help="start in the tall stance (H)")
     ap.add_argument("--script", help="headless: scripted keys, e.g. 'w:8,wd:8,q:6,a:6,s:5'")
-    ap.add_argument("--video", help="with --script: save a video")
-    ap.add_argument("--shot", help="with --script: show the game window too, save its last frame (png)")
+    ap.add_argument("--shot", help="with --script: show the window too, save its last frame (png)")
     a = ap.parse_args()
 
     start_z, pitch, terrain = 0.19, 0.0, None
@@ -254,7 +155,7 @@ def main():
         terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0, a.terrain, a.hill_slope)   # 2 m patch from 25 cm ahead
     if a.terrain == "gravel":
         terrain = ("gravel", (a.rough or 3) / 100, a.seed)
-    world = hw_sim.SimWorld(record=a.video, terrain=terrain)
+    world = hw_sim.SimWorld(terrain=terrain)
     win = None if (a.script and not a.shot) else GameWindow(world)
     if win is not None:
         world.viewer, world.time_scale = win, a.speed
@@ -269,10 +170,7 @@ def main():
         with contextlib.redirect_stdout(io.StringIO()):
             import constants as k
             from Quadruped import Quadruped
-        MODES = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
-                 "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
-                 "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
-                 "side_left": k.CREEP_SIDE_LEFT, "side_right": k.CREEP_SIDE_RIGHT}
+        MODES = mode_ids(k)
         venom = Quadruped(k.servoId)
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
@@ -337,11 +235,7 @@ def main():
             pass
     if win is not None:
         if a.shot:
-            win.render()
-            fw, fh = win.glfw.get_framebuffer_size(win.win)
-            rgb = np.zeros((fh, fw, 3), np.uint8)
-            mujoco.mjr_readPixels(rgb, None, mujoco.MjrRect(0, 0, fw, fh), win.ctx)
-            import imageio; imageio.imwrite(a.shot, rgb[::-1])
+            win.save_png(a.shot)
         win.close()
     p, yaw, roll, pitch_ = world.trunk_pose()
     clamps = robot_out.getvalue().count("Angle Limit")
@@ -354,8 +248,6 @@ def main():
                 segs.append([t, g, 0])
             segs[-1][2] += 1
         print("cycles: " + ", ".join(f"{g} x{n} (from {t:.1f}s)" for t, g, n in segs))
-    if a.video:
-        world.save_video(a.video); print("video:", a.video)
 
 
 if __name__ == "__main__":
