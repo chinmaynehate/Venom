@@ -2,6 +2,7 @@
 
   .venv/bin/python sim/teleop.py                      # flat floor, 3x speed
   .venv/bin/python sim/teleop.py --speed 5 --slope 10 --on-slope
+  .venv/bin/python sim/teleop.py --rough 2                # bumpy ground ahead
 
 Keys (hold; a short tap runs one gait cycle):
   W           creep forward                  Shift+W    trot forward
@@ -220,6 +221,8 @@ def main():
     ap.add_argument("--speed", type=float, default=3.0, help="sim seconds per real second")
     ap.add_argument("--slope", type=float, help="ramp of this many degrees ahead (+x)")
     ap.add_argument("--on-slope", action="store_true", help="start on the ramp")
+    ap.add_argument("--rough", type=float, help="bumpy ground ahead: bump height in cm (e.g. 2)")
+    ap.add_argument("--seed", type=int, default=1, help="--rough: which random bump layout")
     ap.add_argument("--level", action="store_true", help="start with slope levelling on")
     ap.add_argument("--script", help="headless: scripted keys, e.g. 'w:8,wd:8,q:6,a:6,s:5'")
     ap.add_argument("--video", help="with --script: save a video")
@@ -233,6 +236,8 @@ def main():
             x0, length = -0.30, 1.0 + 0.30 / math.cos(math.radians(a.slope))
             start_z += 0.30 * math.tan(math.radians(a.slope)); pitch = a.slope
         terrain = ("ramp", a.slope, x0, length)
+    if a.rough:
+        terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0)
     world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     win = None if (a.script and not a.shot) else GameWindow(world)
     if win is not None:

@@ -12,6 +12,7 @@ Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on 
   .venv/bin/python sim/run_gait.py --gait creep_dyn --slope 10 --seconds 120   # ramp ahead
   .venv/bin/mjpython sim/run_gait.py --gait creep --slope 10 --on-slope --view  # start on the ramp
   .venv/bin/python sim/run_gait.py --gait creep --slope 15 --on-slope --level   # IMU slope levelling
+  .venv/bin/python sim/run_gait.py --gait creep_dyn --rough 2 --seconds 60   # 2 cm bumps ahead
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
@@ -31,6 +32,8 @@ def main():
     ap.add_argument("--slope", type=float, help="put a ramp of this many degrees ahead of the robot")
     ap.add_argument("--slope-start", type=float, default=0.35, help="ramp foot, metres ahead of the start")
     ap.add_argument("--slope-length", type=float, default=1.0, help="ramp length along the incline, metres")
+    ap.add_argument("--rough", type=float, help="bumpy ground ahead: bump height in cm (e.g. 2)")
+    ap.add_argument("--seed", type=int, default=1, help="--rough: which random bump layout")
     ap.add_argument("--level", action="store_true", help="slope levelling on (Quadruped.levelBody from the IMU)")
     ap.add_argument("--on-slope", action="store_true", help="start already on the ramp, tilted with it")
     ap.add_argument("--settle", type=float, default=1.0)
@@ -47,6 +50,8 @@ def main():
         start_z += 0.30 * math.tan(math.radians(a.slope))
         start_pitch = a.slope
     terrain = ("ramp", a.slope, a.slope_start, a.slope_length) if a.slope else None
+    if a.rough:
+        terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0)       # 2 m patch from 25 cm ahead
     world = hw_sim.SimWorld(record=a.video, terrain=terrain)
     world.show_trail = not a.no_trail
     if a.video and a.overview:

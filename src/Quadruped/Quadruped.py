@@ -612,6 +612,8 @@ class Leg:
             #     break
             if(error>ERROR_THRESH):
                 break
+            if currentZ<=dropDownMax:       # bound: no ground found within reach, stop lowering
+                break
             print("Looking for Base Unstability")
             self.setLegPos(self.x,to_y,currentZ)
             # input("Press Any Key to Drop Down")
@@ -627,6 +629,9 @@ class Leg:
             print("Error:",error," , currentZ:",currentZ," , correction:",correction)
             if(error<ERROR_THRESH):
                 break
+            if currentZ>=self.Z_STEP_UP_HEIGHT:     # bound: never raise above the step height
+                currentZ=self.Z_STEP_UP_HEIGHT      # (on bumps the tilt may come from another
+                break                               # leg, and the error never drops)
 
             
             # print("Stabilizing Base")

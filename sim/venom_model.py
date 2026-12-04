@@ -204,11 +204,52 @@ def _hip_servo(n):
     return _box((hx - c * SERVO_AXIS_OFF, hy - s * SERVO_AXIS_OFF, HIP_SERVO_TOP - W), (L, D, W), sv.MASS, yaw)
 
 
+ROUGH_RES = 0.01          # m per heightfield sample
+ROUGH_WIDTH = 1.2         # m across (y) the rough patch
+
+
+def rough_heights(amp, seed, length, width=ROUGH_WIDTH, res=ROUGH_RES):
+    """Bumpy ground: random smooth mounds (radius 3-8 cm, height 30-100 % of amp metres) packed
+    about one per 8 x 8 cm, faded to zero over the patch's first and last 8 cm and its
+    sides, so it starts flush with the floor.  Rows run along y, columns along x."""
+    rng = np.random.default_rng(seed)
+    nx, ny = int(round(length / res)) + 1, int(round(width / res)) + 1
+    x = np.linspace(0, length, nx)[None, :]; y = np.linspace(-width / 2, width / 2, ny)[:, None]
+    h = np.zeros((ny, nx))
+    for _ in range(int(length * width / 0.08 ** 2)):
+        cx, cy = rng.uniform(0, length), rng.uniform(-width / 2, width / 2)
+        r, a = rng.uniform(0.03, 0.08), rng.uniform(0.3, 1.0) * amp
+        h = np.maximum(h, a * np.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * (r / 2) ** 2)))
+    ramp = lambda d: np.clip(d / 0.08, 0, 1)
+    h *= ramp(x) * ramp(length - x) * ramp(width / 2 - abs(y))
+    return h
+
+
+def _terrain_assets(terrain):
+    if not terrain or terrain[0] != "rough":
+        return ""
+    _, amp, seed, x0, length = terrain
+    h = rough_heights(amp, seed, length)
+    # the patch sits 1 mm below the floor (its flat parts would z-fight with it): store h + 1 mm
+    top = h.max() + 0.001
+    elev = " ".join(f"{v:.4f}" for v in ((h + 0.001) / top).ravel())
+    return (f'\n    <hfield name="rough" nrow="{h.shape[0]}" ncol="{h.shape[1]}" '
+            f'size="{length / 2} {ROUGH_WIDTH / 2} {top:.5f} 0.01" elevation="{elev}"/>'
+            '\n    <texture name="rough" type="2d" builtin="checker" rgb1=".58 .55 .5" rgb2=".5 .47 .42" width="256" height="256"/>'
+            '\n    <material name="rough" texture="rough" texrepeat="12 8" reflectance=".02"/>')
+
+
 def _terrain_xml(terrain):
-    """Optional terrain: ("ramp", slope_deg, start_x m, length m) -> flat floor, then a ramp up
-    along +x (the walking direction), then a flat top 1 m long."""
+    """Optional terrain, ahead of the robot along +x (the walking direction):
+      ("ramp", slope_deg, start_x m, length m): a ramp up, then a flat top 1 m long
+      ("rough", bump height m, seed, start_x m, length m): a patch of random smooth bumps,
+          ROUGH_WIDTH wide (rough_heights)."""
     if not terrain:
         return ""
+    if terrain[0] == "rough":
+        _, amp, seed, x0, length = terrain
+        return (f'\n    <geom name="rough" type="hfield" hfield="rough" pos="{x0 + length / 2:.4f} 0 -0.001" '
+                'friction="1 .005 .0001" contype="1" conaffinity="1" material="rough"/>')
     kind, deg, x0, length = terrain
     assert kind == "ramp"
     a = np.radians(deg); u = np.array([np.cos(a), 0, np.sin(a)]); nrm = np.array([-np.sin(a), 0, np.cos(a)])
@@ -252,7 +293,7 @@ def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None):
     <mesh name="frame_base" file="frame_base.stl"/>
     <mesh name="frame_floor" file="frame_floor.stl"/>
     <mesh name="tibia_plate" file="tibia_plate.stl"/>
-    <mesh name="end_effector" file="end_effector.stl"/>{vis_assets}
+    <mesh name="end_effector" file="end_effector.stl"/>{vis_assets}{_terrain_assets(terrain)}
   </asset>
   <worldbody>
     <light pos="0.6 -0.4 1.6" dir="-0.35 0.25 -1" diffuse=".6 .6 .58" castshadow="true"/>
