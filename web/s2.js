@@ -28,9 +28,9 @@ export function initS2() {
   $("#s2-leg").addEventListener("change", (e) => { st.leg = +e.target.value; raster = null; draw(); });
 
   let view = null; lazyLegView($("#s2-stage"), (v) => { view = v; draw(); });
-  const pv = new PlaneView(cv, { u0: -4, u1: 26, v0: -31, v1: 19 }, {
+  const pv = new PlaneView(cv, { u0: -4, u1: 30, v0: -31, v1: 19 }, {
     handle: () => [st.x, st.z],
-    move: (u, v) => { st.x = clamp(u, 0, 26); st.z = clamp(v, -31, 19); xs.set(st.x); zs.set(st.z); draw(); },
+    move: (u, v) => { st.x = clamp(u, 0, 29); st.z = clamp(v, -31, 19); xs.set(st.x); zs.set(st.z); draw(); },
   });
 
   // ---- cached region raster: 0 = unreachable, 1 = ok, 2 = reachable but a servo clamps ----

@@ -60,7 +60,7 @@ canvas.plot { width: 100%; height: 170px; display: block; }
 .controls select, button, .btn { font: inherit; font-size: .88rem; font-weight: 400; padding: .4rem 1rem; border-radius: 999px; border: 0; box-shadow: 0 0 0 1px var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
 button:hover { box-shadow: 0 0 0 1px var(--fg); }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
-#s5-play, #s4-reset { background: var(--fg); color: var(--bg-top); box-shadow: none; }
+#s5-play, #s5-restart { background: var(--fg); color: var(--bg-top); box-shadow: none; }
 fieldset { border: 0; border-radius: 999px; padding: .3rem .8rem; margin: 0; box-shadow: 0 0 0 1px var(--border); }
 legend { font-size: .8rem; color: var(--muted); padding: 0 .3rem; }
 fieldset label { display: inline-flex; gap: .35rem; margin-right: 1rem; font-size: .88rem; align-items: center; }
@@ -213,10 +213,10 @@ canvas.plane { height: clamp(340px, 46vh, 500px) !important; }
 
 /* section 4: the sticky 3D view lives inside .split so it can never slide over the table below */
 @media (min-width: 1000px) {
-  #s4 { display: block; }
-  #s4 .split { display: grid; grid-template-columns: minmax(300px, 26rem) minmax(0, 1fr); column-gap: 2.5rem; align-items: start; }
-  #s4 .split > * { grid-column: 1; min-width: 0; }
-  #s4 .split > .stage { grid-column: 2; grid-row: 1 / span 4; position: sticky; top: 96px; height: calc(100vh - 108px); min-height: 520px; margin: 0; }
+  #s5 { display: block; }
+  #s5 .split { display: grid; grid-template-columns: minmax(300px, 26rem) minmax(0, 1fr); column-gap: 2.5rem; align-items: start; }
+  #s5 .split > * { grid-column: 1; min-width: 0; }
+  #s5 .split > .stage { grid-column: 2; grid-row: 1 / span 8; position: sticky; top: 96px; height: calc(100vh - 108px); min-height: 520px; margin: 0; }
 }
 details.algebra { margin: .6rem 0; }
 details.algebra summary { cursor: pointer; display: inline-block; padding: .3rem 1rem; border-radius: 999px; box-shadow: 0 0 0 1px var(--border); background: var(--card); font-size: .85rem; color: var(--muted); }
@@ -511,3 +511,32 @@ header.top h1, header.top .lede, header.top .eyebrow, header.top .links { positi
 .comgauge.bad .trk b { background: var(--bad); box-shadow: 0 0 10px rgba(255,26,26,.6); } .comgauge.bad .mv { color: #ff8b8b; }
 .comgauge.na .trk b { background: transparent; box-shadow: none; }
 @media (max-width: 520px) { .comgauge { grid-template-columns: auto 90px auto; gap: .5rem; padding: .45rem .8rem; font-size: .7rem; } }
+
+/* ---- section 5: joint-angle panels ---- */
+.angcard { margin: .8rem 0; padding: 1rem 1.3rem 1.1rem; }
+.angkey { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: .1rem 0 .8rem; font-size: .8rem; color: var(--muted, #9a9a9a); }
+.angkey span { display: inline-flex; align-items: center; gap: .45rem; }
+.angkey i { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+.angkey .sw i { height: 10px; width: 14px; border-radius: 3px; background: rgba(255,106,34,.25); }
+.angs { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .9rem; }
+.ap { border-radius: 14px; padding: .55rem .7rem .6rem; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); transition: border-color .2s, background .2s; min-width: 0; }
+.ap .ph { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .35rem; font-size: .85rem; }
+.ap .av { display: inline-flex; gap: .55rem; font-variant-numeric: tabular-nums; font-size: .78rem; }
+.ap .av em { font-style: normal; }
+.ap .pc { position: relative; height: 84px; overflow: hidden; }
+.ap .pc canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+
+/* section 5: the 3D view and the angle plots share one sticky column so both fit on screen */
+@media (min-width: 1000px) {
+  #s5 .split > .vis { grid-column: 2; grid-row: 1 / span 8; position: sticky; top: 92px; align-self: start; min-width: 0; }
+  #s5 .vis .stage { grid-column: auto; grid-row: auto; position: relative; top: auto; height: clamp(300px, calc(100vh - 330px), 720px); min-height: 0; margin: 0; }
+  #s5 .vis .angcard { margin: .7rem 0 0; padding: .7rem .9rem .8rem; }
+  #s5 .vis .angcard .tk-head { margin-bottom: .2rem; }
+  #s5 .vis .angkey { margin-bottom: .5rem; }
+  #s5 .vis .angs { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+  #s5 .vis .ap { padding: .4rem .5rem .45rem; }
+  #s5 .vis .ap .pc { height: 52px; }
+  #s5 .vis .ap .av { gap: .35rem; font-size: .72rem; }
+}
+.ap .ph b { white-space: nowrap; }
+.ap .ph { gap: .4rem; flex-wrap: wrap; }

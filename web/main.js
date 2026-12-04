@@ -12,7 +12,7 @@ initS2();
 import("./hero.js").then((h) => h.initHero()).catch((e) => console.error("hero", e));
 
 // 3D sections load only when scrolled near, one WebGL context at a time per section
-const lazy = { s3: "./s3.js", s4: "./s4.js", s5: "./s5.js" };
+const lazy = { s3: "./s3.js", s5: "./s5.js" };
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) {
     if (!e.isIntersecting || !lazy[e.target.id]) continue;
@@ -24,7 +24,7 @@ const io = new IntersectionObserver((entries) => {
     });
   }
 }, { rootMargin: "600px 0px" });
-["s3", "s4", "s5"].forEach((id) => io.observe(document.getElementById(id)));
+["s3", "s5"].forEach((id) => io.observe(document.getElementById(id)));
 
 // sticky nav highlight
 const links = [...document.querySelectorAll("nav.sticky a")];

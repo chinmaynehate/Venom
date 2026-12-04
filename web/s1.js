@@ -18,7 +18,7 @@ export function initS1() {
   let view = null; lazyLegView($("#s1-stage"), (v) => { view = v; draw(); });
   const pv = new PlaneView(cv, { u0: -7, u1: 29, v0: -32, v1: 10 }, {
     handle: () => [st.x, st.z],
-    move: (u, v) => { st.x = clamp(u, 0, 26); st.z = clamp(v, -32, 8); xs.set(st.x); zs.set(st.z); draw(); },
+    move: (u, v) => { st.x = clamp(u, 0, 29); st.z = clamp(v, -32, 8); xs.set(st.x); zs.set(st.z); draw(); },
   });
 
   function draw() {

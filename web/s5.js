@@ -4,7 +4,8 @@ import { C } from "./constants.js";
 import { legToTrunk, legCommands, physicalAngles, getInverse } from "./ik.js";
 import { loadModel, buildRobot, makeStage, dot, label, lineObj, setLine } from "./rig.js";
 import { creepStart } from "./s4.js";
-import { $, bindRange, setText, fmt } from "./ui.js";
+import { $, bindRange, setText, fmt, fit, onRedraw } from "./ui.js";
+import { jointLimits } from "./widgets.js";
 
 const NAMES = C.legNames;
 
@@ -26,6 +27,23 @@ function creepEvents(cycles) {
   const shift = () => { NAMES.forEach((n) => (cur[n] -= cr.totalShiftSize)); NAMES.forEach((n) => set(n, cur[n], Z, "shift: body moves forward over the planted feet")); };
   const gap = () => { t += 0.1; };
   for (let k = 0; k < cycles; k++) { swing("A"); gap(); shift(); gap(); swing("C"); gap(); swing("D"); gap(); shift(); gap(); swing("B"); gap(); }
+  return { events: ev, duration: t };
+}
+
+/** Trot: diagonal pairs (A+C, then B+D) lift and swing together while the other pair pushes the body forward. */
+function trotEvents(cycles) {
+  const cr = C.creep, X = cr.DEFAULT_X, Z = cr.DEFAULT_Z, zl = C.legDefaults.Z_STEP_UP_HEIGHT, d = 0.12;
+  const range = { A: [cr.Y_MIN, cr.Y_MAX], D: [cr.Y_MIN, cr.Y_MAX], B: [-cr.Y_MAX, -cr.Y_MIN], C: [-cr.Y_MAX, -cr.Y_MIN] };
+  const P1 = ["A", "C"], P2 = ["B", "D"], ev = []; let t = 0;
+  const set = (leg, y, z, label) => ev.push({ t, leg, target: [X, y, z], label });
+  P1.forEach((n) => set(n, range[n][0], Z, "start pose")); P2.forEach((n) => set(n, range[n][1], Z, "start pose"));
+  const half = (sw, st) => {
+    const nm = "legs " + sw.join(" + ");
+    sw.forEach((n) => set(n, range[n][0], zl, `${nm}: lift`)); t += d;
+    sw.forEach((n) => set(n, range[n][1], zl, `${nm}: swing forward`)); st.forEach((n) => set(n, range[n][0], Z, `legs ${st.join(" + ")}: push the body forward`)); t += d;
+    sw.forEach((n) => set(n, range[n][1], Z, `${nm}: lower`)); t += d + 0.05;
+  };
+  for (let k = 0; k < cycles; k++) { half(P1, P2); half(P2, P1); }
   return { events: ev, duration: t };
 }
 
@@ -67,7 +85,42 @@ export async function init() {
   const gFill = gauge.querySelector("b"), gVal = gauge.querySelector(".mv");
   const tgtDots = NAMES.map(() => null);
 
-  const { events, duration } = creepEvents(40);
+  // ---- the twelve joint angles over the last few seconds, one panel per leg ----
+  const JCOL = ["#ffc857", "#ff6a22", "#ffffff"], JN = ["Hip yaw", "Femur", "Knee bend"], WIN = 6;
+  const acard = $("#s5-angles"); acard.classList.add("angcard");
+  acard.innerHTML = `<div class="tk-head"><b>Joint angles, last ${WIN} seconds</b><span>12 joints</span></div>
+    <div class="angkey">${JN.map((n, j) => `<span><i style="background:${JCOL[j]}"></i>${n}</span>`).join("")}<span class="sw"><i></i>foot in the air</span></div>
+    <div class="angs">${NAMES.map((n) => `<div class="ap"><div class="ph"><b>Leg ${n}</b><span class="av">${JCOL.map((c) => `<em style="color:${c}">0°</em>`).join("")}</span></div><div class="pc"><canvas></canvas></div></div>`).join("")}</div>`;
+  const hist = [];                                       // {t, a: [4][3] angles, air: [4]}
+  const panels = [...acard.querySelectorAll(".ap")].map((root, i) => ({ root, cv: root.querySelector("canvas"), vals: [...root.querySelectorAll(".av em")], i }));
+  function drawAngles(now) {
+    panels.forEach(({ cv, i }) => {
+      const { w, h, ctx } = fit(cv); ctx.clearRect(0, 0, w, h);
+      const X = (t) => ((t - (now - WIN)) / WIN) * w, pad = 6;
+      ctx.fillStyle = "rgba(255,106,34,0.16)";
+      for (let k = 0, s0 = -1; k <= hist.length; k++) {
+        const on = k < hist.length && hist[k].air[i];
+        if (on && s0 < 0) s0 = k; else if (!on && s0 >= 0) { ctx.fillRect(X(hist[s0].t), 0, Math.max(1, X(hist[k - 1].t) - X(hist[s0].t)), h); s0 = -1; }
+      }
+      ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+      for (let j = 0; j < 3; j++) {
+        const [lo, hi] = jointLimits(i, j); ctx.strokeStyle = JCOL[j]; ctx.lineWidth = 1.8; ctx.lineJoin = "round"; ctx.beginPath();
+        hist.forEach((q, k) => { const x = X(q.t), y = h - pad - Math.min(1, Math.max(0, (q.a[i][j] - lo) / (hi - lo))) * (h - 2 * pad); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.stroke();
+      }
+    });
+  }
+  let lastSample = -1;
+  function sampleAngles(dt, force) {
+    const a = NAMES.map((n) => cur[n].slice()), air = NAMES.map((n) => prevLocal[n].z > C.creep.DEFAULT_Z + 1.5);
+    if (dt > 0 && st.t - lastSample >= 0.04) { hist.push({ t: st.t, a, air }); lastSample = st.t; while (hist.length && hist[0].t < st.t - WIN) hist.shift(); }
+    panels.forEach((p, i) => a[i].forEach((v, j) => setText(p.vals[j], fmt(v, 0) + "°")));
+    if (dt > 0 || force) drawAngles(st.t);
+  }
+  onRedraw(acard, () => drawAngles(st.t));
+
+  const GAITS = { creep: () => creepEvents(40), trot: () => trotEvents(60) };
+  let gait = "creep", { events, duration } = GAITS.creep();
   const st = { t: 0, i: 0, playing: false, speed: 1, body: new THREE.Vector2(), label: "", margin: null, down: 0 };
   const cmd = {}, cur = {}, prevLocal = {};
   const maxStep = C.model.servoMaxDegPerSec;
@@ -75,9 +128,10 @@ export async function init() {
 
   function reset() {
     st.t = 0; st.i = 0; st.body.set(0, 0); st.label = "start pose";
-    const s = creepStart();
+    const s = NAMES.map((n) => events.find((e) => e.label === "start pose" && e.leg === n).target);
     NAMES.forEach((n, k) => { const ph = physicalAngles(k, getInverse(...s[k])); cmd[n] = [ph.yaw, ph.femur, ph.knee]; cur[n] = cmd[n].slice(); robot.setAngles(n, ...cur[n], true); });
     st.i = events.findIndex((e) => e.label !== "start pose");   // the start-pose events are applied above
+    hist.length = 0; lastSample = -1;
     trails.forEach((t) => { t.n = 0; t.l.geometry.setDrawRange(0, 0); });
     tmarks.splice(0).forEach((m) => stage.scene.remove(m));
     robot.root.position.set(0, 0, 0);
@@ -143,9 +197,10 @@ export async function init() {
     stage.controls.target.lerp(new THREE.Vector3(st.body.x, st.body.y, -8), dt ? Math.min(1, dt * 4) : 1);
     stage.camera.position.x += (st.body.x - (stage.camera.position.x - stage.camera.position.x)) * 0; // (orbit keeps its own offset)
     stage.grid.position.set(Math.round(st.body.x / 5) * 5, Math.round(st.body.y / 5) * 5, groundZ);
+    sampleAngles(dt, force);
     const s = $("#s5-status");
-    s.className = "status " + (margin === null ? "warn" : margin >= 0 ? "ok" : "bad");
-    setText(s, `${st.label} · feet down: ${st.down}` + (margin === null ? " · fewer than three feet down" : ` · COM ${fmt(Math.abs(margin), 1)} cm ${margin >= 0 ? "inside" : "outside"} the support polygon`));
+    s.className = "status " + (margin === null ? (gait === "trot" ? "ok" : "warn") : margin >= 0 ? "ok" : "bad");
+    setText(s, `${st.label} · feet down: ${st.down}` + (margin === null ? (gait === "trot" ? " · two feet down: a trot balances while moving, so the polygon test does not apply" : " · fewer than three feet down") : ` · COM ${fmt(Math.abs(margin), 1)} cm ${margin >= 0 ? "inside" : "outside"} the support polygon`));
     return moving || force;
   }
 
@@ -166,6 +221,9 @@ export async function init() {
     for (let k = 0; k < 120; k++) frame(0.01);
     st.t = next.t; stage.invalidate();
   });
+  document.querySelectorAll("input[name=s5gait]").forEach((r) => r.addEventListener("change", () => {
+    if (!r.checked) return; gait = r.value; ({ events, duration } = GAITS[gait]()); reset(); stage.invalidate();
+  }));
   $("#s5-restart").addEventListener("click", () => { reset(); stage.invalidate(); });
   bindRange($("#s5-speed"), $("#s5-speed-o"), 2, (x) => (st.speed = x));
   reset();
