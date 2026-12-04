@@ -1,0 +1,45 @@
+python getInverse vs web/ik.js, seed 20260101, tolerance 1e-06 deg
+{
+  "vectors": 3222,
+  "reachable": 2329,
+  "unreachable": 890,
+  "well_conditioned_max_abs_error_deg_used_solution": 8.498091119690798e-12,
+  "well_conditioned_max_abs_error_deg_other_solution": 8.498091119690798e-12,
+  "ill_conditioned_disc_below_1e6": {
+    "count": 348,
+    "flag_flips": 3,
+    "max_abs_error_deg": 0.0000020528194255575727,
+    "largest_abs_disc_of_a_flip": 1.1368683772161603e-13
+  },
+  "reachability_flag_mismatches": 0,
+  "angle_mismatches": 0,
+  "by_category": {
+    "uniform": {
+      "n": 1000,
+      "ok": 607,
+      "maxErr": 5.684341886080802e-14
+    },
+    "near_outer": {
+      "n": 500,
+      "ok": 256,
+      "maxErr": 7.915446076367516e-12
+    },
+    "near_inner": {
+      "n": 500,
+      "ok": 245,
+      "maxErr": 8.498091119690798e-12
+    },
+    "near_servo_clamp": {
+      "n": 960,
+      "ok": 960,
+      "maxErr": 4.263256414560601e-13
+    },
+    "special": {
+      "n": 262,
+      "ok": 261,
+      "maxErr": 2.842170943040401e-14
+    }
+  }
+}
+
+RESULT: PASS
