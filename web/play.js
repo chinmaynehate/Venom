@@ -57,8 +57,9 @@ export async function init() {
   let rate = 2.5; bindRange($("#pw"), $("#pw-o"), 2, (v) => (rate = v));
   document.querySelectorAll("input[name=gait]").forEach((r) => r.addEventListener("change", () => { if (r.checked) { sim.setGait(r.value); sync(true); } }));
   document.querySelectorAll("input[name=terrain]").forEach((r) => r.addEventListener("change", () => { if (r.checked) setTerrain(r.value); }));
-  $("#lvl").addEventListener("change", (e) => (sim.level = e.target.checked));
-  $("#tall").addEventListener("change", (e) => (sim.tall = e.target.checked));
+  let settle = 0;                                       // keep stepping for a moment after a body setting changes, so a resting robot follows
+  $("#lvl").addEventListener("change", (e) => { sim.level = e.target.checked; settle = 2; });
+  $("#tall").addEventListener("change", (e) => { sim.tall = e.target.checked; settle = 2; });
   $("#reset").addEventListener("click", () => { sim.reset(); trailPts = []; sync(true); camSnap = true; });
 
   // ---- gait diagram: swing windows over one cycle, with the playhead ----
@@ -115,7 +116,8 @@ export async function init() {
   stage.animate = (dt) => {
     const v = (down.has("w") ? 1 : 0) - (down.has("s") ? 1 : 0), w = (down.has("a") || down.has("q") ? 1 : 0) - (down.has("d") || down.has("e") ? 1 : 0);
     sim.cmd.v = v; sim.cmd.w = w;
-    const busy = !sim.resting || Math.abs(sim.vel) > 0.01 || Math.abs(sim.wel) > 0.001 || v || w;
+    settle = Math.max(0, settle - dt);
+    const busy = !sim.resting || Math.abs(sim.vel) > 0.01 || Math.abs(sim.wel) > 0.001 || v || w || settle > 0;
     if (!busy) return false;
     let t = Math.min(dt, 0.05) * rate;
     while (t > 1e-6) { const d = Math.min(t, 1 / 90); sim.step(d); t -= d; }

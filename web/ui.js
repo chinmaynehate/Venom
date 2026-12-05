@@ -60,10 +60,12 @@ export function lazyLegView(el, cb) {
 
 /** Shared page chrome: ambient background glow, sticky section highlight, scroll reveals, hero parallax. */
 export function initChrome(revealSelector = "header.top .wrap > *, main section > *") {
+  const tab = document.querySelector(".site-nav .tabs a.on");           // narrow screens: bring the current page's tab into view
+  if (tab) { const t = tab.parentElement; t.scrollLeft = tab.offsetLeft - (t.clientWidth - tab.offsetWidth) / 2; }
   const links = [...document.querySelectorAll("nav.sticky a")];
   if (links.length) {
     const nav = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
+      for (const e of entries) if (e.isIntersecting) links.forEach((a) => { const on = a.getAttribute("href") === "#" + e.target.id; a.classList.toggle("on", on); if (on) { const p = a.parentElement; p.scrollLeft = a.offsetLeft - (p.clientWidth - a.offsetWidth) / 2; } });
     }, { rootMargin: "-45% 0px -50% 0px" });
     document.querySelectorAll("main section[id]").forEach((s) => nav.observe(s));
   }

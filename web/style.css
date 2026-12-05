@@ -545,7 +545,12 @@ header.top h1, header.top .lede, header.top .eyebrow, header.top .links { positi
    Site-wide navigation bar & engineering design document modules
    ===================================================================== */
 .site-nav { position: relative; z-index: 30; padding: 16px 0 0; }
-.site-nav .wrap { display: flex; justify-content: flex-start; }
+.site-nav .wrap { display: flex; justify-content: space-between; align-items: center; gap: .8rem; }
+.site-nav .nav-pill { min-width: 0; flex: 0 1 auto; }
+.site-nav .tabs { min-width: 0; }
+.site-nav .nav-play { flex-shrink: 0; white-space: nowrap; text-decoration: none; padding: .55rem 1.05rem; border-radius: 999px; background: var(--a); color: #fff; font-size: .84rem; box-shadow: 0 8px 24px rgba(255,106,34,.4); transition: transform .2s, box-shadow .2s; }
+.site-nav .nav-play:hover { transform: translateY(-1px); box-shadow: 0 10px 30px rgba(255,106,34,.55); }
+@media (max-width: 760px) { .site-nav .wrap { flex-wrap: wrap; } }
 .nav-pill {
   display: flex; align-items: center; gap: .6rem; max-width: 100%; padding: .35rem .45rem .35rem 1rem;
   border-radius: 999px;
@@ -888,3 +893,12 @@ h2 .hl { color: var(--a); font-weight: 400; }
 .clip-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .clip-grid.three .photo-frame:last-child { grid-column: 1 / -1; }
 @media (max-width: 900px) { .clip-grid.three { grid-template-columns: 1fr; } }
+
+/* Hint pointing at the Play button in the top-right of the nav */
+.go-play { display: inline-flex; align-items: center; gap: .45rem; color: var(--a); text-decoration: none; font-size: 1rem; }
+.go-play svg { width: 1.25em; height: 1.25em; flex-shrink: 0; animation: hint-nudge 1.6s ease-in-out infinite; }
+.go-play:hover { text-decoration: underline; text-underline-offset: 4px; }
+@keyframes hint-nudge { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(4px, -4px); } }
+@media (prefers-reduced-motion: reduce) { .go-play svg { animation: none; } }
+
+.site-nav .nav-play.on { box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 8px 24px rgba(255,106,34,.5); }
