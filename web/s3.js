@@ -14,7 +14,7 @@ export async function init() {
   const T = await loadModel();
   const hipP = C.model.legMount[NAME];
   const stage = makeStage(el, { camPos: [hipP.hx_cm + 46, hipP.hy_cm + 46, 22], target: [hipP.hx_cm + 6, hipP.hy_cm - 6, -9], radius: 24 });
-  stage.grid.position.set(hipP.hx_cm, hipP.hy_cm, C.creep.DEFAULT_Z - C.model.footRadius_cm);
+  stage.grid.position.set(hipP.hx_cm, hipP.hy_cm, C.creep.DEFAULT_Z + C.model.hipRise_cm - C.model.footRadius_cm);
   const robot = buildRobot(T, [NAME], { trunkOpacity: 0.3 });
   stage.scene.add(robot.root);
   stage.tickers.push(robot.step);

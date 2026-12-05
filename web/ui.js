@@ -57,3 +57,32 @@ export function lazyLegView(el, cb) {
   }, { rootMargin: "300px" });
   io.observe(el);
 }
+
+/** Shared page chrome: ambient background glow, sticky section highlight, scroll reveals, hero parallax. */
+export function initChrome(revealSelector = "header.top .wrap > *, main section > *") {
+  const links = [...document.querySelectorAll("nav.sticky a")];
+  if (links.length) {
+    const nav = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
+    }, { rootMargin: "-45% 0px -50% 0px" });
+    document.querySelectorAll("main section[id]").forEach((s) => nav.observe(s));
+  }
+
+  const bg = document.createElement("div"); bg.className = "bg"; bg.setAttribute("aria-hidden", "true");
+  bg.innerHTML = "<i></i><i></i><i></i>"; document.body.prepend(bg);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  const targets = [...document.querySelectorAll(revealSelector)];
+  const ro = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); ro.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+  targets.forEach((el, i) => { el.classList.add("rv"); el.style.setProperty("--d", `${Math.min(i % 6, 5) * 0.07}s`); ro.observe(el); });
+  let pend = 0;
+  addEventListener("scroll", () => { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => document.querySelectorAll(".rv:not(.in)").forEach((el) => { if (el.getBoundingClientRect().top < innerHeight * 0.95) el.classList.add("in"); })); }, { passive: true });
+
+  const hero = document.querySelector("header.top");
+  if (!hero) return;
+  let px = 0, py = 0, pq = 0;
+  addEventListener("pointermove", (e) => {
+    px = (e.clientX / innerWidth - 0.5) * -30; py = (e.clientY / innerHeight - 0.5) * -20;
+    if (!pq) pq = requestAnimationFrame(() => { pq = 0; hero.style.setProperty("--mx", px.toFixed(1) + "px"); hero.style.setProperty("--my", py.toFixed(1) + "px"); });
+  }, { passive: true });
+}

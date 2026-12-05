@@ -124,7 +124,8 @@ export const C = {
   },
   "model": {
     "R1_cm": 4.5,
-    "hipDrop_cm": 5.5,
+    "hipDrop_cm": 3.5000000000000004,
+    "hipRise_cm": 2.0,
     "femur_cm": 7.6,
     "tibia_cm": 16.3,
     "hipX_cm": 11.236,

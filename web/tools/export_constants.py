@@ -69,7 +69,7 @@ data = {
     "slopeLevel": obj(k.SlopeLevel()),
     "model": {   # sim/venom_model.py: CAD/photo based; R1 is a photo estimate
         "R1_cm": vm.R1 * 100,
-        "hipDrop_cm": vm.L_HIP_DROP * 100, "femur_cm": vm.L_FEMUR * 100, "tibia_cm": vm.L_TIBIA * 100,
+        "hipDrop_cm": vm.HIP_DROP_PHYS * 100, "hipRise_cm": vm.HIP_RISE * 100, "femur_cm": vm.L_FEMUR * 100, "tibia_cm": vm.L_TIBIA * 100,
         "hipX_cm": vm.HIP_X * 100, "hipY_cm": vm.HIP_Y * 100,
         "legMount": {n: {"hx_cm": hx * 100, "hy_cm": hy * 100, "yawDeg": yaw} for n, (hx, hy, yaw) in vm.LEG_MOUNT.items()},
         "leftLegs": [n for n in vm.LEG_NAMES if vm.is_left(n)],

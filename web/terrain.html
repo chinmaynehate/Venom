@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venom — Terrain Navigation</title>
+<meta name="description" content="Terrain adaptation and body-levelling concepts for the Venom quadruped.">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="style.css?v=71">
+</head>
+<body>
+
+<nav class="site-nav" aria-label="Project navigation">
+  <div class="wrap">
+    <div class="nav-pill">
+      <a class="brand" href="index.html"><span class="dot" aria-hidden="true"></span>Venom</a>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <div class="tabs">
+        <a href="index.html">Overview</a>
+        <a href="ik.html">Inverse Kinematics</a>
+        <a href="gait.html">Gait Generation</a>
+        <a href="terrain.html" class="on" aria-current="page">Terrain Navigation</a>
+        <a href="simulation.html">Simulation</a>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<main class="wrap tab-page">
+  <section class="tab-hero">
+    <div class="eyebrow"><span class="pill on">Body levelling</span><span class="pill">IMU · Contact</span></div>
+    <h1>Terrain navigation</h1>
+    <p class="lede">Terrain handling is treated as an adaptation layer around the same leg model: estimate body attitude, bias the foot targets, and let the existing IK and joint limits decide whether the request is feasible.</p>
+  </section>
+  <section class="page-grid">
+    <article class="page-card"><span class="step-tag">01 · Sense</span><h2>Estimate attitude</h2><p>The MPU-9250 / simulated IMU provides pitch and roll. The controller smooths those measurements before using them, because noisy corrections would show up as foot chatter.</p></article>
+    <article class="page-card"><span class="step-tag">02 · Adapt</span><h2>Level the body</h2><p><code>levelBody()</code> changes the target heights and lateral offsets. It does not rewrite the leg geometry; it asks the same solver for a new stance that follows the terrain estimate.</p></article>
+    <article class="page-card"><span class="step-tag">03 · Validate</span><h2>Respect reach and contact</h2><p>A target can be geometrically reachable yet mechanically poor. The useful checks are joint-limit margin, foot contact, and whether the support polygon still contains the centre of mass during the next transfer.</p></article>
+  </section>
+</main>
+
+<script type="module">import { initChrome } from "./ui.js?v=71"; initChrome();</script>
+</body>
+</html>

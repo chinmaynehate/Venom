@@ -12,7 +12,7 @@ export async function createLegView(el) {
   const L2T = (x, y, z) => legToTrunk(NAME, x, y, z);
   const o = L2T(0, 0, 0);
   const stage = makeStage(el, { camPos: L2T(9, -70, -12), target: L2T(9, 0, -12), radius: 17 });
-  stage.grid.position.set(o[0], o[1], C.creep.DEFAULT_Z - C.model.footRadius_cm);
+  stage.grid.position.set(o[0], o[1], C.creep.DEFAULT_Z + C.model.hipRise_cm - C.model.footRadius_cm);
   const robot = buildRobot(T, [NAME], { trunkOpacity: 0.3 });
   stage.scene.add(robot.root);
   stage.tickers.push(robot.step);

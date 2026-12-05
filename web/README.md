@@ -21,13 +21,16 @@ Then open <http://localhost:8077/>.
 
 | Path | What |
 | --- | --- |
-| `index.html`, `style.css` | page and styling (dark theme) |
+| `index.html`, `home.js`, `style.css` | homepage design document, physical-vs-twin gallery, modelling notes, MuJoCo pipeline, morphology and actuator/payload calculator |
+| `ik.html`, `main.js` | interactive inverse-kinematics explainer |
+| `gait.html`, `terrain.html`, `simulation.html` | concept pages for foot-target gait generation, terrain adaptation, and the MuJoCo Sim2Real boundary |
 | `ik.js` | the one shared kinematics module: port of `getInverse`, forward kinematics, servo mapping, leg mounting |
 | `constants.js` | **generated**, every number on the page (link lengths, servo offsets, gait constants, leg mounts) |
 | `s1.js` … `s5.js`, `legdemo.js`, `plane.js`, `rig.js`, `ui.js`, `main.js` | section scripts and helpers; 3D sections load lazily |
 | `hero.js`, `dotpad.js`, `widgets.js` | the 3D hero robot, the dot-matrix foot-target pad, ring gauges and the joint-range tick meter |
 | `assets/venom.glb` | rigged CAD (about 1.1 MB) |
-| `tools/` | generators for `constants.js` and the GLB |
+| `assets/physics.json` | the simulation's physics shapes per link, for the Simulation tab |
+| `tools/` | generators for `constants.js`, the GLB and `physics.json` (`export_physics.py`) |
 | `verify/` | Python-vs-JS cross-check, test vectors, result |
 
 ## Regenerating

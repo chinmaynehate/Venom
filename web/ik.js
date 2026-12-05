@@ -148,7 +148,7 @@ export function legToTrunk(name, x, y, z) {
   const m = C.model.legMount[name];
   const c = Math.cos(m.yawDeg * D2R), s = Math.sin(m.yawDeg * D2R);
   const yy = isLeft(name) ? -y : y;
-  return [m.hx_cm + c * x - s * yy, m.hy_cm + s * x + c * yy, z];
+  return [m.hx_cm + c * x - s * yy, m.hy_cm + s * x + c * yy, z + C.model.hipRise_cm];   // the leg frame's origin is hipRise above the hip horn
 }
 
 /** Inverse of legToTrunk. */
@@ -157,7 +157,7 @@ export function trunkToLeg(name, X, Y, Z) {
   const c = Math.cos(m.yawDeg * D2R), s = Math.sin(m.yawDeg * D2R);
   const dx = X - m.hx_cm, dy = Y - m.hy_cm;
   const x = c * dx + s * dy, yy = -s * dx + c * dy;
-  return [x, isLeft(name) ? -yy : yy, Z];
+  return [x, isLeft(name) ? -yy : yy, Z - C.model.hipRise_cm];
 }
 
 // ---------------------------------------------------------------------------------------------

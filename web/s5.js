@@ -61,7 +61,7 @@ export async function init() {
   const el = $("#s5-stage");
   const T = await loadModel();
   const stage = makeStage(el, { camPos: [50, -60, 42], target: [0, 0, -8], size: 600, radius: 36 });
-  const groundZ = C.creep.DEFAULT_Z - C.model.footRadius_cm;
+  const groundZ = C.creep.DEFAULT_Z + C.model.hipRise_cm - C.model.footRadius_cm;
   stage.grid.position.z = groundZ;
   const robot = buildRobot(T, NAMES);
   stage.scene.add(robot.root);
@@ -112,7 +112,7 @@ export async function init() {
   }
   let lastSample = -1;
   function sampleAngles(dt, force) {
-    const a = NAMES.map((n) => cur[n].slice()), air = NAMES.map((n) => prevLocal[n].z > C.creep.DEFAULT_Z + 1.5);
+    const a = NAMES.map((n) => cur[n].slice()), air = NAMES.map((n) => prevLocal[n].z > C.creep.DEFAULT_Z + C.model.hipRise_cm + 1.5);
     if (dt > 0 && st.t - lastSample >= 0.04) { hist.push({ t: st.t, a, air }); lastSample = st.t; while (hist.length && hist[0].t < st.t - WIN) hist.shift(); }
     panels.forEach((p, i) => a[i].forEach((v, j) => setText(p.vals[j], fmt(v, 0) + "°")));
     if (dt > 0 || force) drawAngles(st.t);
@@ -167,14 +167,14 @@ export async function init() {
     NAMES.forEach((n) => {
       robot.footWorld(n, v); const lx = v.x - st.body.x, ly = v.y - st.body.y, lz = v.z;
       local[n].set(lx, ly, lz);
-      if (lz <= C.creep.DEFAULT_Z + 1.5 && prevLocal[n].z <= C.creep.DEFAULT_Z + 1.5) { contact.push(n); dx += lx - prevLocal[n].x; dy += ly - prevLocal[n].y; }
+      if (lz <= C.creep.DEFAULT_Z + C.model.hipRise_cm + 1.5 && prevLocal[n].z <= C.creep.DEFAULT_Z + C.model.hipRise_cm + 1.5) { contact.push(n); dx += lx - prevLocal[n].x; dy += ly - prevLocal[n].y; }
     });
     if (contact.length && dt > 0) { st.body.x -= dx / contact.length; st.body.y -= dy / contact.length; robot.root.position.set(st.body.x, st.body.y, 0); }
     NAMES.forEach((n) => { robot.footWorld(n, v); prevLocal[n].set(v.x - st.body.x, v.y - st.body.y, v.z); });
     // trails, support polygon, body centre
     const feet = NAMES.map((n) => { robot.footWorld(n, v); return v.clone(); });
     if (dt > 0) NAMES.forEach((n, k) => { const t = trails[k]; if (t.n >= MAXTRAIL) { const arr = t.l.geometry.attributes.position.array; arr.copyWithin(0, 3); t.n = MAXTRAIL - 1; } t.l.geometry.attributes.position.setXYZ(t.n++, feet[k].x, feet[k].y, feet[k].z); t.l.geometry.attributes.position.needsUpdate = true; t.l.geometry.setDrawRange(0, t.n); });
-    const down = NAMES.filter((n) => prevLocal[n].z <= C.creep.DEFAULT_Z + 1.5).map((n) => feet[NAMES.indexOf(n)]);
+    const down = NAMES.filter((n) => prevLocal[n].z <= C.creep.DEFAULT_Z + C.model.hipRise_cm + 1.5).map((n) => feet[NAMES.indexOf(n)]);
     const H = hull(down.map((f) => [f.x, f.y]));
     const gz = groundZ + 0.1, pa = polyGeo.attributes.position;
     for (let i = 0; i < 24; i++) pa.setXYZ(i, 0, 0, gz);
