@@ -16,7 +16,7 @@
 
 </div>
 
-Venom is a 12-servo quadruped with a sprawling, spider-like stance, an IMU and a Jetson Nano brain. It was built in 2018 at the Society of Robotics and Automation, VJTI.
+Venom is a 12-servo quadruped with a sprawling, spider-like stance, an IMU and a Jetson Nano brain. It was built in 2018.
 This repository holds the robot's code, a [MuJoCo](https://mujoco.org) twin that runs that code untouched, the 3D model, and an interactive website that explains all of it.
 
 ## At a glance
@@ -27,11 +27,16 @@ This repository holds the robot's code, a [MuJoCo](https://mujoco.org) twin that
 
 ## What it can do
 
-<p align="center">
-<img src="web/assets/img/terr_slope_fix.jpg" width="32%" alt="Climbing a slope with levelling">
-<img src="web/assets/img/terr_stairs_fix.jpg" width="32%" alt="Climbing stairs with the tall stance">
-<img src="web/assets/img/terr_gravel.jpg" width="32%" alt="Crossing gravel">
-</p>
+<table>
+<tr>
+<td align="center"><img src="docs/media/trot.gif" width="100%" alt="Trot gait in simulation"><br><sub>Trot</sub></td>
+<td align="center"><img src="docs/media/slope.gif" width="100%" alt="Climbing a slope with IMU levelling"><br><sub>15° ramp, body kept level</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/media/stairs.gif" width="100%" alt="Climbing stairs with the tall stance"><br><sub>Stairs, tall stance</sub></td>
+<td align="center"><img src="docs/media/gravel.gif" width="100%" alt="Crossing 8 cm gravel"><br><sub>8 cm gravel</sub></td>
+</tr>
+</table>
 
 - **Climb** a 15° ramp while keeping its body level: IMU levelling cuts peak tilt from 19° to 8–12°.
 - **Step up** 5 cm stairs with a tall stance, where the normal stance stalls at the first step.
