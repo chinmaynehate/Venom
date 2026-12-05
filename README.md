@@ -1,42 +1,68 @@
+<div align="center">
+
+# 🕷️ Venom
+
+**A spider-legged robot that learned to climb stairs, crawl over gravel and level itself on a slope, then got a twin that lives in a physics engine.**
+
 [![License](http://img.shields.io/:license-mit-blue.svg?style=flat-square)](http://badges.mit-license.org)
-
-# Venom: Sprawling-Type Quadruped Robot
-
-Venom is a 12-DOF quadruped with a sprawling (spider-like) stance: 12 servos, an IMU, and a
-Jetson Nano running the gait code. Built as a legged-mobility research project at the Society
-of Robotics and Automation, VJTI.
+![DOF](https://img.shields.io/badge/DOF-12-ff6a22?style=flat-square)
+![Sim](https://img.shields.io/badge/sim-MuJoCo-ff6a22?style=flat-square)
+![Same code](https://img.shields.io/badge/robot%20code-unmodified-2ea44f?style=flat-square)
 
 <a href="https://www.youtube.com/watch?v=NFO0sFC34yE&t=108s"><img src="https://i.imgur.com/M67nE8U.jpg" width="49%" alt="Venom robot (demo video)"></a>
 <img src="sim/demo_gravel_goal.jpg" width="49%" alt="Venom in simulation, walking over gravel to a goal flag">
 
-*Left: the robot ([demo video](https://www.youtube.com/watch?v=NFO0sFC34yE&t=108s)). Right: the same code in simulation, walking to a goal over 8 cm gravel.*
+*Left: the real robot ([demo video](https://www.youtube.com/watch?v=NFO0sFC34yE&t=108s)). Right: its simulated twin, running the same code over 8 cm gravel.*
 
-## Gaits
+</div>
 
-Creep, trot (forward / back), creep with IMU foot placement for uneven ground, creep turn,
-turn on the spot, sideways creep, and IMU slope levelling.
+Venom is a 12-servo quadruped with a sprawling, spider-like stance, an IMU and a Jetson Nano brain. It was built in 2018 at the Society of Robotics and Automation, VJTI.
+This repository holds the robot's code, a [MuJoCo](https://mujoco.org) twin that runs that code untouched, the 3D model, and an interactive website that explains all of it.
 
-## Repository
+## ⚡ At a glance
 
-| Path | What |
+| 🦿 | 🧠 | 🪞 | 🌄 |
+|---|---|---|---|
+| **12** servos, 3 per leg | **6** gaits plus IMU levelling: creep, trot, turns, spot rotate, dynamic creep | **1.73 s vs 1.69 s** real vs sim trot cycle | **8 cm** gravel, stairs and 15° ramps in sim |
+
+## 🎬 What it can do
+
+<p align="center">
+<img src="web/assets/img/terr_slope_fix.jpg" width="32%" alt="Climbing a slope with levelling">
+<img src="web/assets/img/terr_stairs_fix.jpg" width="32%" alt="Climbing stairs with the tall stance">
+<img src="web/assets/img/terr_gravel.jpg" width="32%" alt="Crossing gravel">
+</p>
+
+- **Climb** a 15° ramp while keeping its body level: IMU levelling cuts peak tilt from 19° to 8–12°.
+- **Step up** 5 cm stairs with a tall stance, where the normal stance stalls at the first step.
+- **Cross gravel** with rocks up to 8 cm, steering itself to a goal flag.
+- **Turn on the spot**, creep in an arc, and switch between gaits mid-stride (100 transitions tested).
+
+## 🪞 Real vs simulated
+
+The twin is only useful if it is honest. So we measured it:
+
+| | Result |
 |---|---|
-| [`src/Quadruped/`](src/Quadruped) | Robot code: gaits, inverse kinematics, servo and IMU drivers. See [docs/robot.md](docs/robot.md) |
-| [`sim/`](sim) | MuJoCo simulation running the unmodified robot code, demos and regression tests. See [sim/README.md](sim/README.md) |
-| [`model/`](model) | 3D model: URDF, MJCF, whole-robot mesh (GLB / STL) and the Fusion 360 CAD parts. See [model/README.md](model/README.md) |
-| [`experiments/`](experiments) | Ideas we explored but did not adopt, kept for the record. See [experiments/README.md](experiments/README.md) |
+| Trot cycle time | within 3% of the robot after calibrating servo latency |
+| Mass | exact, 1.82 kg |
+| Ramp levelling | holds in all 160 simulated level runs |
+| Friction sensitivity | nothing climbs at μ 0.4; the climb depends on grip (252-run sweep) |
+| Not yet | loaded walking is slower on hardware, and the true payload limit is untested |
 
-## Website
+Numbers and method: [sim/README.md](sim/README.md).
 
-An interactive explainer, built on the real CAD model and the same controller: inverse kinematics, gaits, terrain limits, the simulation model, a sim-to-real comparison and a drivable robot.
-Run it with `cd web && python3 -m http.server 8077`. Details in [web/README.md](web/README.md).
+## 🌐 The website
 
-## Sim to real
+Drag a foot target and watch the real CAD model follow. Poke at gaits, terrain limits and the physics model, scroll the build story from frame to simulation, or drive the robot yourself.
 
-The simulation tracks the robot where it can be measured: trot cycle time within 3% after calibrating servo latency (1.69 s vs 1.73 s), mass exact (1.82 kg),
-and slope levelling cuts peak tilt on a 15° ramp from 19° to 8-12° in all 160 level runs. It does not yet predict loaded walking (real creep with payload is slower)
-or the true payload limit. A sensitivity sweep (252 runs over friction and IMU noise) shows friction decides the climb. See [sim/README.md](sim/README.md).
+```shell
+cd web && python3 -m http.server 8077     # then open http://localhost:8077
+```
 
-## Quick start (simulation)
+Pages: Overview, Journey, Kinematics, Gait, Terrain, Simulation, Sim 2 Real, Play. Details in [web/README.md](web/README.md).
+
+## 🚀 Try it
 
 ```shell
 python3 -m venv .venv
@@ -46,14 +72,22 @@ python3 -m venv .venv
 .venv/bin/python sim/test_demos.py    # regression tests
 ```
 
-## On the robot
+On the robot itself:
 
 ```shell
 python3 src/Quadruped/Quadruped.py    # dynamic creep (CREEP_DYN)
 ```
 
-Hardware, setup and the code structure: [docs/robot.md](docs/robot.md).
+## 🗺️ Repository
 
-## License
+| Path | What |
+|---|---|
+| [`src/Quadruped/`](src/Quadruped) | Robot code: gaits, inverse kinematics, servo and IMU drivers ([docs/robot.md](docs/robot.md)) |
+| [`sim/`](sim) | MuJoCo simulation running the unmodified robot code, demos, tests and the sensitivity sweep ([sim/README.md](sim/README.md)) |
+| [`model/`](model) | URDF, MJCF, whole-robot GLB / STL and the Fusion 360 CAD parts ([model/README.md](model/README.md)) |
+| [`web/`](web) | the interactive website ([web/README.md](web/README.md)) |
+| [`experiments/`](experiments) | ideas we explored but did not adopt, kept for the record ([experiments/README.md](experiments/README.md)) |
+
+## 📜 License
 
 [MIT](LICENSE)
