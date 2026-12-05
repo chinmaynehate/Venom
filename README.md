@@ -82,7 +82,7 @@ python3 src/Quadruped/Quadruped.py    # dynamic creep (CREEP_DYN)
 
 | Path | What |
 |---|---|
-| [`src/Quadruped/`](src/Quadruped) | Robot code: gaits, inverse kinematics, servo and IMU drivers ([docs/robot.md](docs/robot.md)) |
+| [`src/Quadruped/`](src/Quadruped) | Robot code: gaits, inverse kinematics, servo and IMU drivers ([docs/robot.md](docs/robot.md), parts and wiring in [docs/hardware.md](docs/hardware.md)) |
 | [`sim/`](sim) | MuJoCo simulation running the unmodified robot code, demos, tests and the sensitivity sweep ([sim/README.md](sim/README.md)) |
 | [`model/`](model) | URDF, MJCF, whole-robot GLB / STL and the Fusion 360 CAD parts ([model/README.md](model/README.md)) |
 | [`web/`](web) | the interactive website ([web/README.md](web/README.md)) |
