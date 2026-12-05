@@ -56,6 +56,13 @@ CM = 0.01
 _DIMS = json.load(open(os.path.join(os.path.dirname(__file__), "cad", "cad_dims.json")))
 
 L_HIP_DROP, L_FEMUR, L_TIBIA = 0.055, 0.076, 0.163
+# The code's l1 (L_HIP_DROP) is the drop from its leg-frame origin to the femur axis.  In the photos the femur
+# servo sits near plate level, only ~3.5 cm below the hip horn, so the leg frame's origin is taken HIP_RISE
+# above the horn face: the kinematics (angles, foot targets) are exactly the code's, and the model matches the
+# photos.  The body then stands HIP_RISE lower for the same foot targets.
+HIP_RISE = 0.020
+HIP_DROP_PHYS = L_HIP_DROP - HIP_RISE            # horn face -> femur axis, as built
+START_Z = 0.19 - HIP_RISE                        # trunk height when standing
 # Radial offset hip-yaw axis -> femur axis. The code's IK assumes 0 (linkLength[1] = 0), but the
 # photos show a Bioloid U-bracket between the hip-yaw horn and the femur servo.  The IK does not
 # know about it, so on the real robot every foot lands R1 further out than commanded.
@@ -131,7 +138,7 @@ def leg_to_trunk(n, x, y, z):
     hx, hy, yaw = LEG_MOUNT[n]
     c, s = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
     y = -y if is_left(n) else y                  # left legs are mirrored (left-handed leg frame)
-    return np.array([hx + c * x - s * y, hy + s * x + c * y, z])
+    return np.array([hx + c * x - s * y, hy + s * x + c * y, z + HIP_RISE])
 
 
 def _box(pos, half, mass, euler=None):
@@ -173,9 +180,9 @@ def _leg_xml(n, vis):
     return f"""
     <body name="hip_{n}" pos="{hx} {hy} 0" euler="0 0 {yaw}">
       <joint name="yaw_{n}" type="hinge" axis="{yaw_axis}" range="-90 90" damping="0.05" armature="{sv.ARMATURE}"/>
-      {_box((R1 * 0.75, 0, -0.022), (0.016, 0.02, 0.022), MASS_HIP_LINK)}
+      {_box((R1 * 0.75, 0, -HIP_DROP_PHYS / 2), (0.016, 0.02, HIP_DROP_PHYS / 2), MASS_HIP_LINK)}
       {vis[f"hip_{n}"]}
-      <body name="femur_{n}" pos="{R1} 0 {-L_HIP_DROP}">
+      <body name="femur_{n}" pos="{R1} 0 {-HIP_DROP_PHYS}">
         <joint name="femur_{n}" type="hinge" axis="0 -1 0" range="-100 120" damping="0.05" armature="{sv.ARMATURE}"/>
         {_box((L_FEMUR / 2, 0, 0), (0.012, 0.018, 0.013), MASS_FEMUR_LINK)}
         {_box((SERVO_AXIS_OFF, 0, 0), (sv.BODY[0] / 2, sv.BODY[1] / 2, sv.BODY[2] / 2), sv.MASS)}
@@ -368,7 +375,7 @@ def _terrain_xml(terrain):
             f'size="0.5 3 {th}" {attrs}/>')
 
 
-def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None, meshdir=ASSETS):
+def make_xml(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None, meshdir=ASSETS):
     """MJCF of the robot on the floor (+ terrain).  meshdir: where the STLs are (export_model.py
     writes a copy with a relative one)."""
     vis, vis_assets = _visuals(electronics_xy)
@@ -426,7 +433,7 @@ def make_xml(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None, meshdir
 </mujoco>"""
 
 
-def load(start_height=0.19, electronics_xy=(0.0, 0.0), terrain=None):
+def load(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None):
     import mujoco
     return mujoco.MjModel.from_xml_string(make_xml(start_height, electronics_xy, terrain))
 

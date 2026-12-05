@@ -146,7 +146,7 @@ def main():
     ap.add_argument("--shot", help="with --script: show the window too, save its last frame (png)")
     a = ap.parse_args()
 
-    start_z, pitch, terrain = 0.19, 0.0, None
+    start_z, pitch, terrain = hw_sim.vm.START_Z, 0.0, None
     if a.slope:
         x0, length = 0.35, 1.0
         if a.on_slope:

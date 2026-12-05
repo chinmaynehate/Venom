@@ -231,7 +231,7 @@ def build(force=False):
     defs = {
         "ax12_case": (ax12_case, SERVO), "ax12_details": (ax12_details, METAL), "ax12_label": (ax12_label, LABEL),
         "ax12_horn": (ax12_horn, HORN), "yaw_horn": (lambda: yaw_horn(vm.HIP_SERVO_TOP), HORN),
-        "hip_bracket": (lambda: hip_bracket(vm.R1, vm.L_HIP_DROP), FRAME),
+        "hip_bracket": (lambda: hip_bracket(vm.R1, vm.HIP_DROP_PHYS), FRAME),
         "servo_link": (lambda: servo_link(-AX_X0), LINK),        # femur servo end = knee servo end
         "tibia_plate": (cad_tibia_plate, WHITE), "foot_clamp": (cad_foot_clamp, PLA),
         "frame_top": (lambda: cad_plate("frame top", True, top=True), WHITE),
@@ -287,7 +287,7 @@ def manifest(electronics_xy=(0.0, 0.0)):
     for n in vm.LEG_NAMES:
         add(f"hip_{n}", "yaw_horn", (0, 0, 0))
         add(f"hip_{n}", "hip_bracket", (0, 0, 0))
-        add(f"hip_{n}", "ax12_horn", (vm.R1, 0, -vm.L_HIP_DROP), flip)       # femur servo horn: fixed to the U
+        add(f"hip_{n}", "ax12_horn", (vm.R1, 0, -vm.HIP_DROP_PHYS), flip)       # femur servo horn: fixed to the U
         for mname in SERVO_MESHES:                                         # femur servo: body runs out along the femur
             add(f"femur_{n}", mname, (0, 0, 0), flip)
         add(f"femur_{n}", "servo_link", (0, 0, 0))
@@ -296,7 +296,7 @@ def manifest(electronics_xy=(0.0, 0.0)):
         add(f"tibia_{n}", "ax12_horn", (0, 0, 0))
         add(f"tibia_{n}", "tibia_plate", (0, TIB_Y, 0))
         add(f"tibia_{n}", "tibia_plate", (0, -TIB_Y, 0))
-        add(f"tibia_{n}", "foot_clamp", (vm.L_TIBIA - 0.004, 0, 0))
+        add(f"tibia_{n}", "foot_clamp", (vm.L_TIBIA - 0.001, 0, 0))   # tines cup the balloon: the valley touches its top
     return out
 
 

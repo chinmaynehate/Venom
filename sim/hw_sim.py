@@ -86,7 +86,7 @@ class IMUModel:
 
 
 class SimWorld:
-    def __init__(self, record=None, fps=30, size=(960, 540), start_height=0.19, electronics_xy=(0.0, 0.0),
+    def __init__(self, record=None, fps=30, size=(960, 540), start_height=vm.START_Z, electronics_xy=(0.0, 0.0),
                  terrain=None, imu="realistic", imu_seed=0):
         self.m = vm.load(start_height, electronics_xy, terrain)
         self.d = mujoco.MjData(self.m)
@@ -139,7 +139,7 @@ class SimWorld:
         self.cmd[act] = math.radians((raw - fixed) * direction + off)
 
     # ---- time ----
-    def snap_to_ctrl(self, height=0.19, pitch_deg=0.0):
+    def snap_to_ctrl(self, height=vm.START_Z, pitch_deg=0.0):
         """Teleport joints to the commanded pose so the robot starts standing, not collapsing.
         pitch_deg > 0 tilts the trunk nose-up (to start on an upward ramp along +x)."""
         for a in range(self.m.nu):

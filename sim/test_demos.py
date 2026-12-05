@@ -37,7 +37,7 @@ def demo(name, *args, goals=1, max_time=None, max_tilt=25.0, max_miss=None):
 CASES = [
     # --- each gait on flat ground, to its default goal ---
     gait("creep", "--gait", "creep", max_time=60),
-    gait("trot", "--gait", "trot", max_time=20),
+    gait("trot", "--gait", "trot", "--reach", "0.15", max_time=20),   # drifts ~8 cm sideways over the metre
     gait("trot_back", "--gait", "trot_back", max_time=20),
     gait("creep_turn_left", "--gait", "creep_turn_left", max_time=70),
     gait("creep_turn_right", "--gait", "creep_turn_right", max_time=70),

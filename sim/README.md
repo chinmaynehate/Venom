@@ -71,4 +71,4 @@ The noise figures are estimates; measure them on the robot to refine them.
 | <img src="slope15_levelling.png" alt="Climbing a 15 degree slope with and without levelling"> | IMU slope levelling on a 15° ramp: without (left), the body tilts with the slope; with (right), each leg's stance height follows the ground |
 | <img src="rough_compare.png" alt="Creep and dynamic creep on bumps"> | Creep (left) and the dynamic creep with IMU foot placement (right) on 5 cm bumps |
 | <img src="stairs_tall_stance.png" alt="Climbing 4 cm stairs with the tall stance"> | 4 cm stairs: the normal stance (left) stalls at the first step; the tall stance (right, 5 cm foot lift) climbs |
-| <img src="creep_turn_left_path.png" alt="Path of the creep turn"> | Creep turn: the body's path, an 86 cm radius circle |
+| <img src="creep_turn_left_path.png" alt="Path of the creep turn"> | Creep turn: the body's path, a circle of about 96 cm radius |

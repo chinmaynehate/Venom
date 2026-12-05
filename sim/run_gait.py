@@ -5,7 +5,7 @@
   .venv/bin/python sim/run_gait.py --gait creep_turn_left --seconds 60 --plot path.png
 Each run walks to a goal (yellow flag) and stops there: by default a point ahead of the gait
 (1 m ahead for creep / trot, the top of a ramp, 1 m into rough ground, 1 m back for trot_back,
-50 cm sideways, a point on the creep turn's 86 cm circle) or, for a spot rotate, a flag 120 deg
+50 cm sideways, a point on the creep turn's circle, about 96 cm radius) or, for a spot rotate, a flag 120 deg
 round to face.  The gait runs open loop (no steering: sim/demo.py steers), so it stops within
 --reach of the goal, or once it has passed the goal (closest approach) - the miss is printed.
 --goal X,Y sets another point, --no-goal runs for --seconds instead (--seconds caps a goal run).
@@ -63,7 +63,7 @@ def main():
 
     if a.seconds is None:
         a.seconds = 15.0 if a.no_goal else 300.0
-    start_z, start_pitch = 0.19, 0.0
+    start_z, start_pitch = hw_sim.vm.START_Z, 0.0
     if a.slope and a.on_slope:
         # ramp foot 30 cm behind the start (clear of the hind feet), so the robot starts on the
         # incline, tilted with it; the climbing length ahead stays --slope-length
@@ -85,7 +85,7 @@ def main():
             face = 120 * sgn
             goal = (0.6 * math.cos(math.radians(face)), 0.6 * math.sin(math.radians(face)))
         elif a.gait.startswith("creep_turn"):
-            goal = (0.80, 0.36 * sgn)                          # 60 deg round its 86 cm circle
+            goal = (1.14, 0.18 * sgn)                          # about 60 deg of turn along its measured path
         elif a.gait.startswith("side"):
             goal = (0.0, 0.5 * sgn)
         elif a.gait == "trot_back":

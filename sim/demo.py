@@ -92,7 +92,7 @@ def main():
         venom.setParams(k.dirVector, k.FixedPoints)
         world.bind(venom)
         stance = a.stance if a.stance else (-19 if terrain and a.rough >= 6 else venom.creep.DEFAULT_Z)
-        start_z = 0.19 + (venom.creep.DEFAULT_Z - stance) / 100
+        start_z = hw_sim.vm.START_Z + (venom.creep.DEFAULT_Z - stance) / 100
         venom.creep.DEFAULT_Z = stance
         venom.go2CreepStartPosition()
         world.snap_to_ctrl(start_z)
