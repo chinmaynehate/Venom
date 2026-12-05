@@ -8,12 +8,12 @@ version = "0.2.0"
 description = "Venom, a 12-servo quadruped: robot gait code and its MuJoCo twin"
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.8"
+requires-python = ">=3.8"   # the robot code; the simulator (mujoco) needs 3.10+
 dependencies = ["numpy"]
 
 [project.optional-dependencies]
-sim = ["mujoco", "imageio", "imageio-ffmpeg", "matplotlib", "glfw"]
-rl = ["mujoco", "gymnasium"]
+sim = ["mujoco", "trimesh", "shapely", "scipy", "manifold3d", "imageio", "imageio-ffmpeg", "matplotlib", "glfw"]
+rl = ["mujoco", "trimesh", "shapely", "scipy", "manifold3d", "gymnasium"]
 dev = ["pytest", "ruff"]
 
 [tool.setuptools.packages.find]
