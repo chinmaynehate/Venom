@@ -103,7 +103,9 @@ FOOT_R, FOOT_MASS = 0.012, 0.008
 #   * the balloon squashes into a ~1-2 cm contact patch, so it resists twisting and rolling
 #     far more than a hard ball: torsional / rolling friction raised accordingly
 #   * soft contact: ~10 ms time constant, critically damped -> a few mm of squash under load
-FOOT_FRICTION = "1.5 0.03 0.003"
+import os as _os
+FOOT_MU = float(_os.environ.get("VENOM_FOOT_MU", "1.5"))     # sensitivity studies override the sliding friction (default: as built)
+FOOT_FRICTION = f"{FOOT_MU:g} 0.03 0.003"
 FOOT_SOLREF, FOOT_SOLIMP = "0.01 1", "0.8 0.95 0.004"
 # Foot contacts are reported from 2 mm away (margin) but only push once touching (gap = margin):
 # physics is unchanged, and hw_sim can count a foot as "down" on any surface (floor or ramp).
@@ -375,7 +377,7 @@ def _terrain_xml(terrain):
             f'size="0.5 3 {th}" {attrs}/>')
 
 
-def make_xml(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None, meshdir=ASSETS):
+def make_xml(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None, meshdir=ASSETS, payload_kg=0.0):
     """MJCF of the robot on the floor (+ terrain).  meshdir: where the STLs are (export_model.py
     writes a copy with a relative one)."""
     vis, vis_assets = _visuals(electronics_xy)
@@ -388,6 +390,9 @@ def make_xml(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None, mesh
     hip_servos = "\n      ".join(_hip_servo(n) for n in LEG_NAMES)
     ex, ey = electronics_xy
     cs, bs = CONTROLLER["size"], BATTERY["size"]
+    # virtual payload: a box above the controller (the Jetson, a second battery and the mast), mass only
+    payload_geom = (f'<geom name="payload" type="box" pos="{ex} {ey} {Z_TOP + pt + cs[2] + 0.03}" size="0.045 0.035 0.03" '
+                    f'mass="{payload_kg}" contype="0" conaffinity="0" group="3"/>') if payload_kg else ""
     return f"""<mujoco model="venom">
   <compiler meshdir="{meshdir}"/>
   <option timestep="0.002" gravity="0 0 -9.81" {CONTACT_OPTIONS}/>
@@ -421,6 +426,7 @@ def make_xml(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None, mesh
       <!-- additional floor plate: mass only (placement unknown, not in the photos) -->
       <geom type="mesh" mesh="frame_floor" pos="0 0 {FLOOR_Z}" mass="{PART_MASS['frame_floor']}" {PHYS}/>
       <geom name="controller" type="box" pos="{ex} {ey} {Z_TOP + pt + cs[2]/2}" size="{cs[0]/2} {cs[1]/2} {cs[2]/2}" mass="{CONTROLLER['mass']}" {PHYS}/>
+      {payload_geom}
       <geom name="battery" type="box" pos="{ex} {ey} {BATTERY_Z}" size="{bs[0]/2} {bs[1]/2} {bs[2]/2}" mass="{BATTERY['mass']}" {PHYS}/>
       {hip_servos}
       {vis["trunk"]}
@@ -433,9 +439,9 @@ def make_xml(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None, mesh
 </mujoco>"""
 
 
-def load(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None):
+def load(start_height=START_Z, electronics_xy=(0.0, 0.0), terrain=None, payload_kg=0.0):
     import mujoco
-    return mujoco.MjModel.from_xml_string(make_xml(start_height, electronics_xy, terrain))
+    return mujoco.MjModel.from_xml_string(make_xml(start_height, electronics_xy, terrain, payload_kg=payload_kg))
 
 
 if __name__ == "__main__":

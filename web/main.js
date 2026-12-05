@@ -10,7 +10,7 @@ document.querySelectorAll("[data-c]").forEach((el) => { el.textContent = vals[el
 
 initS1();
 initS2();
-import("./hero.js").then((h) => h.initHero()).catch((e) => console.error("hero", e));
+import("./mascot.js?v=144").then((m) => m.initMascot("ik")).catch((e) => console.error("mascot", e));
 
 // 3D sections load only when scrolled near, one WebGL context at a time per section
 const lazy = { s3: "./s3.js", s5: "./s5.js" };
@@ -25,7 +25,7 @@ const io = new IntersectionObserver((entries) => {
     });
   }
 }, { rootMargin: "600px 0px" });
-["s3", "s5"].forEach((id) => io.observe(document.getElementById(id)));
+["s3"].forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el); });
 
 // Slider fill: keep the orange part of every range track equal to its value, whatever changed it.
 const paintRange = (el) => { const lo = +el.min || 0, hi = +el.max || 100; el.style.setProperty("--p", `${hi > lo ? ((+el.value - lo) / (hi - lo)) * 100 : 0}%`); };

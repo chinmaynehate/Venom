@@ -60,6 +60,16 @@ export function lazyLegView(el, cb) {
 
 /** Shared page chrome: ambient background glow, sticky section highlight, scroll reveals, hero parallax. */
 export function initChrome(revealSelector = "header.top .wrap > *, main section > *") {
+  if (!window.__pet && /(^|\/)(index\.html)?$/.test(location.pathname)) {      // the pets live on the home page only
+    window.__pet = true;
+    import("./pet.js?v=143").then((m) => m.initPet()).catch((e) => console.error("pet", e));
+  }
+  // autoplay videos load and play only while on screen (they used to all download at page load)
+  const vids = [...document.querySelectorAll("video[data-autoplay], video[autoplay]")];
+  if (vids.length && "IntersectionObserver" in window) {
+    const vio = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) e.target.play().catch(() => {}); else e.target.pause(); }), { rootMargin: "120px" });
+    vids.forEach((v) => { v.removeAttribute("autoplay"); v.preload = "none"; vio.observe(v); });
+  }
   const tab = document.querySelector(".site-nav .tabs a.on");           // narrow screens: bring the current page's tab into view
   if (tab) { const t = tab.parentElement; t.scrollLeft = tab.offsetLeft - (t.clientWidth - tab.offsetWidth) / 2; }
   const links = [...document.querySelectorAll("nav.sticky a")];

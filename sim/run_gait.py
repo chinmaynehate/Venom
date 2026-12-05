@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--goal", help="goal x,y in metres from the start (x forward, y left); default per gait / terrain")
     ap.add_argument("--no-goal", action="store_true", help="no goal: run the gait for --seconds")
     ap.add_argument("--reach", type=float, default=0.10, help="goal reached within this many metres")
+    ap.add_argument("--payload", type=float, default=0.0, help="virtual payload on top of the controller, kg (mass only)")
     ap.add_argument("--video")
     ap.add_argument("--diff", type=float, help="turn factor 0..1 for creep_turn_* (default: Creep.TURN_FACTOR)")
     ap.add_argument("--plot", help="save a top-down plot of the path (png)")
@@ -96,7 +97,7 @@ def main():
             goal = (0.25 + 1.0, 0.0)                           # 1 m into the rough patch
         else:
             goal = (1.0, 0.0)
-    world = hw_sim.SimWorld(record=a.video, terrain=terrain, imu="ideal" if a.ideal_imu else "realistic")
+    world = hw_sim.SimWorld(record=a.video, terrain=terrain, imu="ideal" if a.ideal_imu else "realistic", payload_kg=a.payload)
     world.show_trail = not a.no_trail
     if a.video and a.overview:
         world.cam.distance, world.cam.elevation = 1.5, -55

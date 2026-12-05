@@ -6,8 +6,8 @@
 <title>Venom — Terrain Navigation</title>
 <meta name="description" content="Terrain adaptation and body-levelling concepts for the Venom quadruped.">
 <meta name="color-scheme" content="dark">
-<link rel="stylesheet" href="style.css?v=112">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "./ik.js": "./ik.js?v=112", "./constants.js": "./constants.js?v=112", "./ui.js": "./ui.js?v=112", "./rig.js": "./rig.js?v=112", "./playsim.js": "./playsim.js?v=112", "./groundmesh.js": "./groundmesh.js?v=112" } }</script>
+<link rel="stylesheet" href="style.css?v=142">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "./ik.js": "./ik.js?v=141", "./constants.js": "./constants.js?v=141", "./ui.js": "./ui.js?v=146", "./rig.js": "./rig.js?v=141", "./playsim.js": "./playsim.js?v=141", "./groundmesh.js": "./groundmesh.js?v=141" } }</script>
 </head>
 <body>
 
@@ -19,35 +19,33 @@
       <div class="tabs">
         <a href="index.html">Overview</a>
         <a href="journey.html">Journey</a>
-        <a href="ik.html">Inverse Kinematics</a>
-        <a href="gait.html">Gait Generation</a>
-        <a href="terrain.html" class="on" aria-current="page">Terrain Navigation</a>
-        <a href="simulation.html">Simulation Modelling</a>
-        <a href="simulation-results.html">Simulation Results</a>
+        <a href="ik.html">Kinematics</a>
+        <a href="gait.html">Gait</a>
+        <a href="terrain.html" class="on" aria-current="page">Terrain</a>
+        <a href="simulation.html">Simulation</a>
+        <a href="simulation-results.html">Sim 2 Real</a>
       </div>
     </div>
-    <a class="nav-play" href="play.html">▶ Play with Venom</a>
+    <a class="nav-play" href="play.html">▶ Play</a>
   </div>
 </nav>
 
-<main class="wrap tab-page">
+<header class="wrap tab-head">
   <section class="tab-hero">
     <div class="eyebrow"><span class="pill on">Terrain</span><span class="pill">MuJoCo results · limits</span></div>
     <h1>Terrain navigation</h1>
-    <p class="lede">How far the original creep and trot gaits get on ramps, stairs, rubble and gravel in the simulation, what the body-levelling layer buys, and where the robot gives up.</p>
-    <p class="hero-cta"><a class="go-play" href="play.html">Try the terrains yourself (fake sim): Play, top right<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L18 6M9 6h9v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
+    <p class="lede">How far creep and trot get on ramps, stairs, rubble and gravel, and where they give up.</p>
+    <p class="hero-cta"><a class="go-play" href="play.html">Try the terrains yourself Play, top right<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L18 6M9 6h9v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a></p>
   </section>
+</header>
 
-  <section class="page-grid">
-    <article class="page-card"><span class="step-tag">01 · Sense</span><h2>Estimate attitude</h2><p>The IMU (MPU-9250 on the robot, a modelled one in the sim) gives pitch, roll and yaw. The code smooths them before use.</p></article>
-    <article class="page-card"><span class="step-tag">02 · Adapt</span><h2>Level, lift, search</h2><p><code>levelBody()</code> raises and lowers each leg's stance. A taller stance lifts the feet further. <code>CREEP_DYN</code> searches for the ground with each foot.</p></article>
-    <article class="page-card"><span class="step-tag">03 · Validate</span><h2>Respect reach</h2><p>The same IK and servo clamp decide what is feasible. In every run below no servo clamped and the body never fell.</p></article>
-  </section>
+<main class="wrap tab-page">
+
+  
 
   <div class="sim-block" id="watch">
     <div class="sim-head"><span class="step-tag">Walking</span><h2>Pick a terrain</h2>
-      <p>Creep or trot across it on a loop. Pitch is orange, roll is white.</p></div>
-    <div class="warn-strip" role="note"><b>Fake visualisation.</b> A kinematic walker, not physics. The MuJoCo clips below are the real runs.</div>
+      <p>Creep or trot across each terrain, on a loop.</p></div>
     <div class="watch-grid">
       <div class="stage" id="tw-stage"><div class="msg">Loading the robot…</div></div>
       <div class="watch-side">
@@ -74,108 +72,73 @@
     </div>
   </div>
 
-  <div class="sim-block" id="catalogue">
-    <div class="sim-head"><span class="step-tag">Terrains</span><h2>Six terrains</h2>
-      <p>Each is a seeded height map in MuJoCo.</p></div>
-    <div class="terr-grid">
-      <div class="terr"><b>Ramp</b><span>Planar incline, any angle. The robot starts on it, tilted with it.</span><code>--slope 15 --on-slope</code></div>
-      <div class="terr"><b>Stairs</b><span>Treads 25 cm deep, any rise. Tests foot lift.</span><code>--terrain stairs --rough 4</code></div>
-      <div class="terr"><b>Bumps</b><span>Smooth random mounds. Feet land at different heights.</span><code>--rough 5</code></div>
-      <div class="terr"><b>Blocks</b><span>Flat-topped rubble, 6–14 cm sides, sharp edges.</span><code>--terrain blocks --rough 4</code></div>
-      <div class="terr"><b>Hill</b><span>A 10° incline covered in bumps.</span><code>--terrain hill --hill-slope 10</code></div>
-      <div class="terr"><b>Gravel</b><span>A 4 × 4 m rock field with random layouts. The hardest.</span><code>--terrain gravel --rough 8</code></div>
-    </div>
-  </div>
+  
 
   <div class="sim-block" id="slopes">
     <div class="sim-head"><span class="step-tag">Slopes</span><h2>Levelling cuts the tilt, not the climb time</h2>
-      <p>Creep up a ramp of each angle, about 75 cm along it. Peak body tilt with the stock gait (orange) and with <code>levelBody</code> on (white).</p></div>
-    <div class="clip-grid one">
-      <figure class="photo-frame"><video class="pair" src="assets/img/terr_slope.mp4" poster="assets/img/terr_slope.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Creeping up a 15 degree ramp, stock and with levelling"></video><figcaption class="photo-cap"><span class="photo-tag sim">15° ramp</span><span>stock (left) and levelling on (right): the left body tilts with the slope</span></figcaption></figure>
-    </div>
+      <p>Creep up ramps of each angle: stock gait vs levelling on.</p></div>
+    <div data-reality="slope"></div>
 
     <div class="results-wrap"><table class="results-tbl"><thead><tr><th>Ramp</th><th>Stock tilt</th><th>Levelling tilt</th><th>Time to top, stock / levelling</th></tr></thead><tbody>
 <tr><th scope="row">5°</th><td><span class="bar " style="--w:21%"><i></i><b>6°</b></span></td><td><span class="bar lv" style="--w:10%"><i></i><b>3°</b></span></td><td>39 / 40</td></tr><tr><th scope="row">10°</th><td><span class="bar " style="--w:47%"><i></i><b>14°</b></span></td><td><span class="bar lv" style="--w:19%"><i></i><b>6°</b></span></td><td>39 / 36</td></tr><tr><th scope="row">15°</th><td><span class="bar " style="--w:64%"><i></i><b>19°</b></span></td><td><span class="bar lv" style="--w:28%"><i></i><b>8°</b></span></td><td>45 / 40</td></tr><tr><th scope="row">20°</th><td><span class="bar " style="--w:81%"><i></i><b>24°</b></span></td><td><span class="bar lv" style="--w:51%"><i></i><b>15°</b></span></td><td>57 / 40</td></tr><tr><th scope="row">25°</th><td><span class="bar " style="--w:97%"><i></i><b>29°</b></span></td><td><span class="bar lv" style="--w:70%"><i></i><b>21°</b></span></td><td>93 / 99</td></tr>
     </tbody></table></div>
-    <div class="results-notes">
-      <div><b>Reaches 25°</b><span>The creep climbs every ramp up to 25° with no clamps. The slope is limited by friction and time (93 s at 25°), not the servos.</span></div>
-      <div><b>Levelling range</b><span>Each leg can only change stance by 6 cm (z −17 to −23), about 10° of body tilt. Beyond that the body tilts anyway, so at 25° levelling stops helping.</span></div>
-      <div><b>Slow</b><span>Creep moves 2 cm/s on the flat and about 1.5 cm/s uphill.</span></div>
-    </div>
+    
   </div>
 
   <div class="sim-block" id="stairs">
     <div class="sim-head"><span class="step-tag">Stairs</span><h2>Foot lift sets the limit</h2>
-      <p>Creep up a flight of steps with 25 cm treads. The stock stance lifts a foot 3 cm; the tall stance (z −19) lifts it 5 cm.</p></div>
-    <div class="clip-grid one">
-      <figure class="photo-frame"><video class="pair" src="assets/img/terr_stairs.mp4" poster="assets/img/terr_stairs.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Creeping at 4 cm stairs, stock and tall stance"></video><figcaption class="photo-cap"><span class="photo-tag sim">4 cm stairs</span><span>stock stance (left) stalls at the first step; tall stance (right) climbs</span></figcaption></figure>
-    </div>
+      <p>The stock stance climbs 3 cm steps; the tall stance reaches 5 cm.</p></div>
+    <div data-reality="stairs"></div>
 
     <div class="results-wrap narrow"><table class="results-tbl"><thead><tr><th>Step rise</th><th>Stock stance</th><th>Tall stance</th></tr></thead><tbody>
 <tr><th scope="row">2 cm</th><td class="ok">✓ 54 s</td><td class="ok">✓ 51 s</td></tr><tr><th scope="row">3 cm</th><td class="ok">✓ 63 s</td><td class="ok">✓ 57 s</td></tr><tr><th scope="row">4 cm</th><td class="no">✗ stalls</td><td class="ok">✓ 57 s</td></tr><tr><th scope="row">5 cm</th><td class="no">✗ stalls</td><td class="ok">✓ 108 s</td></tr><tr><th scope="row">6 cm</th><td class="no">✗ stalls</td><td class="no">✗ stalls</td></tr><tr><th scope="row">7 cm</th><td class="no">✗ stalls</td><td class="no">✗ stalls</td></tr>
     </tbody></table></div>
-    <div class="results-notes">
-      <div><b>3 cm</b><span>The most the stock stance climbs. At 4 cm the foot catches the first riser and the robot makes 7 cm in 150 s.</span></div>
-      <div><b>5 cm</b><span>The most the tall stance climbs, and only just: it reaches the goal region in 108 s, with 20° of tilt.</span></div>
-      <div><b>6 cm</b><span>Neither works. The robot stays at the foot of the first step.</span></div>
-    </div>
+    
   </div>
 
   <div class="sim-block" id="rubble">
     <div class="sim-head"><span class="step-tag">Rubble</span><h2>Bumps, blocks and hills</h2>
-      <p>Distance covered in 120 s, open loop. <code>CREEP</code> repeats fixed foot targets; <code>CREEP_DYN</code> lowers each foot until it touches, using the IMU to place it.</p></div>
+      <p>Distance in 120 s, open loop: plain creep vs a touch-down search.</p></div>
     <div class="clip-grid three">
-      <figure class="photo-frame"><video src="assets/img/terr_bumps.mp4" poster="assets/img/terr_bumps.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Creeping over bumps"></video><figcaption class="photo-cap"><span class="photo-tag sim">Bumps · 5 cm</span><span>creep over smooth mounds</span></figcaption></figure>
-      <figure class="photo-frame"><video src="assets/img/terr_blocks.mp4" poster="assets/img/terr_blocks.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Creeping over blocks"></video><figcaption class="photo-cap"><span class="photo-tag sim">Blocks · 4 cm</span><span>tall stance over sharp-edged rubble</span></figcaption></figure>
-      <figure class="photo-frame"><video src="assets/img/terr_hill.mp4" poster="assets/img/terr_hill.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Creeping over a bumpy hill"></video><figcaption class="photo-cap"><span class="photo-tag sim">Hill · 10°</span><span>a 10° incline covered in bumps</span></figcaption></figure>
+      <figure class="photo-frame"><video src="assets/img/terr_bumps.mp4" poster="assets/img/terr_bumps.jpg" data-autoplay loop muted playsinline preload="none" aria-label="Creeping over bumps"></video><figcaption class="photo-cap"><span class="photo-tag sim">Bumps · 5 cm</span><span>creep over smooth mounds</span></figcaption></figure>
+      <figure class="photo-frame"><video src="assets/img/terr_blocks.mp4" poster="assets/img/terr_blocks.jpg" data-autoplay loop muted playsinline preload="none" aria-label="Creeping over blocks"></video><figcaption class="photo-cap"><span class="photo-tag sim">Blocks · 4 cm</span><span>tall stance over sharp-edged rubble</span></figcaption></figure>
+      <figure class="photo-frame"><video src="assets/img/terr_hill.mp4" poster="assets/img/terr_hill.jpg" data-autoplay loop muted playsinline preload="none" aria-label="Creeping over a bumpy hill"></video><figcaption class="photo-cap"><span class="photo-tag sim">Hill · 10°</span><span>a 10° incline covered in bumps</span></figcaption></figure>
     </div>
 
     <div class="results-wrap"><table class="results-tbl"><thead><tr><th>Terrain</th><th>Creep · distance</th><th>Creep · peak tilt</th><th>Creep-dyn · distance</th><th>Creep-dyn · peak tilt</th></tr></thead><tbody>
 <tr><th scope="row">Bumps · 5 cm</th><td>136 cm</td><td>5°</td><td>87 cm</td><td>10°</td></tr><tr><th scope="row">Blocks · 4 cm</th><td>81 cm</td><td>14°</td><td>79 cm</td><td>13°</td></tr><tr><th scope="row">Hill · 10° with bumps</th><td>149 cm</td><td>17°</td><td>75 cm</td><td>28°</td></tr>
     </tbody></table></div>
-    <div class="results-notes">
-      <div><b>Fixed targets win here</b><span>On smooth bumps and the hill, plain creep goes further and tilts less. The touch-down search costs time at every step and lets the body lean more.</span></div>
-      <div><b>Blocks are hard for both</b><span>Both gaits cover only about 80 cm in two minutes, since sharp edges catch the feet.</span></div>
-      <div><b>No falls</b><span>Peak tilt stays under 30° and no servo clamps in any run.</span></div>
-    </div>
+    
   </div>
 
   <div class="sim-block" id="gravel">
     <div class="sim-head"><span class="step-tag">Gravel</span><h2>Autonomous walk to a goal</h2>
-      <p>The demo steers with its own gaits from the IMU heading and side-steps out when wedged. Three random layouts per rock height, tall stance, goal 1.7 m away.</p></div>
-    <div class="clip-grid one">
-      <figure class="photo-frame"><video src="assets/img/terr_gravel.mp4" poster="assets/img/terr_gravel.jpg" autoplay loop muted playsinline preload="metadata" aria-label="Walking over 8 cm gravel"></video><figcaption class="photo-cap"><span class="photo-tag sim">Gravel · 8 cm</span><span>autonomous walk: IMU heading, side-step when wedged</span></figcaption></figure>
-    </div>
+      <p>An autonomous walk to a goal 1.7 m away over random rock fields.</p></div>
+    <div data-reality="ground"></div>
 
     <div class="results-wrap narrow"><table class="results-tbl"><thead><tr><th>Rock height</th><th>Reached the goal</th><th>Time</th><th>Peak tilt</th></tr></thead><tbody>
 <tr><th scope="row">4 cm</th><td><span class="dots"><i class="ok"></i><i class="ok"></i><i class="ok"></i></span> 3 / 3</td><td>107–145 s</td><td>9°</td></tr><tr><th scope="row">6 cm</th><td><span class="dots"><i class="ok"></i><i class="ok"></i><i class="ok"></i></span> 3 / 3</td><td>105–123 s</td><td>15°</td></tr><tr><th scope="row">8 cm</th><td><span class="dots"><i class="ok"></i><i class="ok"></i><i class="ok"></i></span> 3 / 3</td><td>159–512 s</td><td>18°</td></tr><tr><th scope="row">10 cm</th><td><span class="dots"><i class="ok"></i><i class="ok"></i><i class="no"></i></span> 2 / 3</td><td>137–421 s</td><td>19°</td></tr>
     </tbody></table></div>
-    <div class="results-notes">
-      <div><b>Up to 8 cm</b><span>Every layout reaches the goal. Times are 105–170 s, with one layout at 512 s after a long wedge.</span></div>
-      <div><b>10 cm</b><span>2 of 3 reach it, one in 421 s. The third is wedged 62 cm short after 600 s.</span></div>
-      <div><b>Why it stops</b><span>The body sits 16 cm up, so rocks of this height probably catch the belly plate.</span></div>
-    </div>
+    
   </div>
 
   <div class="sim-block" id="limits">
     <div class="sim-head"><span class="step-tag">Limits</span><h2>Where the gait and the robot give up</h2>
-      <p>What the numbers above say about the design, plus the caveats on the simulation itself.</p></div>
+      <p>What the numbers above say about the design.</p></div>
     <div class="limits">
       <div class="lim"><b>Foot lift</b><span>The stock step lifts a foot 3 cm. It cannot clear a 4 cm step without the tall stance, which itself tops out at 5 cm.</span></div>
       <div class="lim"><b>Ground clearance</b><span>The body is 16 cm above the ground. Rocks of 9–10 cm start wedging the robot.</span></div>
       <div class="lim"><b>Levelling reach</b><span>Stance height can only change by 6 cm per leg, so levelling covers about 10°. It also needs the IMU signs set right.</span></div>
-      <div class="lim"><b>Open-loop gait</b><span>Foot targets are fixed. Only <code>CREEP_DYN</code> senses touch-down, and in these runs it is slower than plain creep.</span></div>
-      <div class="lim"><b>Speed</b><span>Creep is about 2 cm/s and trot about 8 cm/s on the flat. Rough ground takes minutes, not seconds.</span></div>
-      <div class="lim"><b>No position sensor</b><span>The robot code has none. The demo takes position from the sim, standing in for a camera. With dead reckoning it stops short on rough ground.</span></div>
-      <div class="lim"><b>Trot is flat-only</b><span>It balances on two feet, with no polygon margin. It is not run on slopes or rubble.</span></div>
-      <div class="lim"><b>Simulation, not hardware</b><span>Friction, IMU noise and servo torque are estimates. No terrain run has been done on the real robot yet.</span></div>
+      
     </div>
-    <p class="links"><a href="simulation-results.html">All simulation results →</a><a class="go-play" href="play.html">Try the terrains in Play<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L18 6M9 6h9v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="https://github.com/chinmaynehate/Venom/tree/mujoco-sim/sim">Source: terrain_sweep.py →</a></p>
+    <p class="links"><a href="simulation-results.html">Sim 2 Real comparison →</a><a class="go-play" href="play.html">Try the terrains in Play<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L18 6M9 6h9v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a href="https://github.com/chinmaynehate/Venom/tree/mujoco-sim/sim">Source: terrain_sweep.py →</a></p>
   </div>
 </main>
 
 
-<script type="module">import { initChrome } from "./ui.js?v=112"; initChrome(); import("./terrain.js?v=112").then((m) => m.init()).catch((e) => { const m = document.querySelector("#tw-stage .msg"); if (m) m.textContent = "Could not start: " + e.message; });</script>
+<script type="module">import { initChrome } from "./ui.js?v=141"; initChrome(); import("./terrain.js?v=141").then((m) => m.init()).catch((e) => { const m = document.querySelector("#tw-stage .msg"); if (m) m.textContent = "Could not start: " + e.message; });</script>
 <script>if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelectorAll("video[autoplay]").forEach((v) => { v.removeAttribute("autoplay"); v.pause(); v.controls = true; });</script>
+<script type="module">import { mountReality, pick } from "./reality.js?v=141"; document.querySelectorAll("[data-reality]").forEach((el) => mountReality(el, pick(el.dataset.reality)));</script>
+<script type="module">import("./mascot.js?v=144").then((m) => m.initMascot("terrain")).catch((e) => console.error("mascot", e));</script>
 </body>
 </html>

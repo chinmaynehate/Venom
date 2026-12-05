@@ -7,7 +7,6 @@ import { creepStart } from "./s4.js";
 import { $, $$, css, fit, onRedraw, bindRange, setText, fmt, initChrome } from "./ui.js";
 
 initChrome();
-import("./pet.js").then((m) => m.initPet()).catch((e) => console.error("pet", e));
 
 if ($("#hero-stage")) {
   import("./hero.js").then((h) => h.initHero()).catch((e) => console.error("hero", e));
@@ -16,7 +15,7 @@ if ($("#hero-stage")) {
 const M = C.model;
 const NAMES = C.legNames;
 
-/* ---------------- Section 1: Real vs Twin Photo Angle Toggle ---------------- */
+/* ---------------- Section 1: Real vs Simulation Photo Angle Toggle ---------------- */
 const photoViews = {
   front: {
     real: "assets/img/real_front.jpg",
@@ -39,7 +38,7 @@ $$('input[name="pview"]').forEach((r) => r.addEventListener("change", () => {
   setText($("#cap-sim"), v.capSim);
 }));
 
-/* ---------------- Section 2: 3D CAD Twin Stage ---------------- */
+/* ---------------- Section 2: 3D CAD Stage ---------------- */
 const archStageEl = $("#h-stage");
 if (archStageEl) initArchStage(archStageEl);
 
@@ -428,4 +427,131 @@ function initCalculator() {
   }
 
   update();
+}
+
+
+/* ---- overview tiles: small line animations, drawn only while on screen ---- */
+{
+  const O = "#ff6a22", WH = "rgba(255,255,255,.88)", GR = "rgba(255,255,255,.3)", FAINT = "rgba(255,255,255,.14)";
+  const gl = (c, col) => { if (col === O) { c.shadowColor = "rgba(255,106,34,.9)"; c.shadowBlur = 12; } };
+  const line = (c, a, b, x, y, w = 2, col = WH) => { c.save(); gl(c, col); c.strokeStyle = col; c.lineWidth = w; c.lineCap = "round"; c.beginPath(); c.moveTo(a, b); c.lineTo(x, y); c.stroke(); c.restore(); };
+  const dot = (c, x, y, r, col = WH) => { c.save(); gl(c, col); c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.restore(); };
+  const ring = (c, x, y, r, col = O, w = 2, dash = []) => { c.save(); gl(c, col); c.strokeStyle = col; c.lineWidth = w; c.setLineDash(dash); c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.restore(); };
+  const txt = (c, s, x, y, px, col = GR, al = "left") => { c.fillStyle = col; c.font = `500 ${Math.max(8, px)}px ui-monospace, SFMono-Regular, Menlo, monospace`; c.textAlign = al; c.textBaseline = "middle"; c.fillText(s, x, y); };
+  const backdrop = (c, w, h) => {                                                // soft orange glow and a faint dot grid, the same in every tile
+    const g = c.createRadialGradient(w * 0.5, h * 0.42, 0, w * 0.5, h * 0.42, Math.max(w, h) * 0.6); g.addColorStop(0, "rgba(255,106,34,.2)"); g.addColorStop(1, "rgba(255,106,34,0)");
+    c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = "rgba(255,255,255,.065)";
+    for (let x = 11; x < w; x += 18) for (let y = 11; y < h; y += 18) c.fillRect(x, y, 1.3, 1.3);
+  };
+  const robotTop = (c, x, y, s, col, legCol = col) => {                          // the robot from above: rounded body, hip servos, jointed legs, feet
+    const lw = Math.max(1.4, s * 0.12);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => {
+      const hx = x + a * s * 0.8, hy = y + b * s * 0.42, kx = x + a * s * 1.55, ky = y + b * s * 0.98, fx = x + a * s * 1.95, fy = y + b * s * 1.8;
+      line(c, hx, hy, kx, ky, lw * 1.15, legCol); line(c, kx, ky, fx, fy, lw, legCol); dot(c, kx, ky, lw * 0.95, legCol); ring(c, fx, fy, lw * 1.5, col, lw * 0.8); dot(c, hx, hy, lw * 1.3, col);
+    });
+    c.save(); gl(c, col); c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); c.roundRect(x - s * 0.88, y - s * 0.6, s * 1.76, s * 1.2, s * 0.2); c.stroke(); c.restore();
+    c.save(); c.globalAlpha = 0.5; c.strokeStyle = col; c.lineWidth = lw * 0.55; c.beginPath(); c.roundRect(x - s * 0.5, y - s * 0.3, s, s * 0.6, s * 0.1); c.stroke(); c.restore();
+    dot(c, x, y, lw * 0.9, col);
+  };
+  const x_on = (x, reach) => x <= reach + 1;
+  const ART = {
+    journey(c, w, h, t) {                                                        // five milestones; the robot hops along and its legs change
+      const xs = [0.12, 0.31, 0.5, 0.69, 0.88].map((f) => f * w), y = h * 0.5, p = (t / 1.1) % 6, s = Math.min(4, Math.floor(p)), f = Math.min(1, p - s);
+      line(c, xs[0], y, xs[4], y, 2, FAINT);
+      const reach = s >= 5 ? xs[4] : xs[s] + (xs[Math.min(4, s + 1)] - xs[s]) * (p >= 5 ? 0 : (f < 0.5 ? 0 : (f - 0.5) * 2));
+      line(c, xs[0], y, Math.max(xs[0], reach), y, 3, O);
+      xs.forEach((x, i) => { dot(c, x, y, 6, x <= reach + 1 ? O : "#2a2623"); ring(c, x, y, 6, x <= reach + 1 ? O : GR, 1.5); });
+      const cur = Math.min(4, Math.floor(p)), nxt = Math.min(4, cur + 1), hop = f > 0.5 ? (f - 0.5) * 2 : 0;
+      const rx = xs[cur] + (xs[nxt] - xs[cur]) * (p >= 5 ? 0 : hop), ry = y - h * 0.2 - Math.sin(hop * Math.PI) * h * 0.08 - (p >= 5 ? 0 : 0);
+      robotTop(c, rx, ry, w * 0.035, cur >= 4 || p >= 5 ? O : WH, cur >= 4 || p >= 5 ? O : cur < 2 ? GR : WH);
+      ["2018", "Dec", "2019", "Jul", "Now"].forEach((l, i) => txt(c, l, xs[i], y + h * 0.12, w * 0.032, x_on(xs[i], reach) ? WH : GR, "center"));
+      c.save(); c.globalAlpha = 0.35; c.fillStyle = "#000"; c.beginPath(); c.ellipse(rx, ry + w * 0.075, w * 0.07, w * 0.015, 0, 0, 7); c.fill(); c.restore();
+    },
+    ik(c, w, h, t) {                                                             // two links reach for a moving target; two circles show where the knee can sit
+      const px = w * 0.3, py = h * 0.22, L1 = w * 0.2, L2 = w * 0.32;
+      const tx = px + w * 0.24 + w * 0.12 * Math.cos(t * 1.1), ty = py + h * 0.3 + h * 0.12 * Math.sin(t * 1.7);
+      let dx = tx - px, dy = ty - py, d = Math.hypot(dx, dy); const dd = Math.min(Math.max(d, Math.abs(L1 - L2) + 2), L1 + L2 - 2);
+      const a = Math.atan2(dy, dx), b = Math.acos((L1 * L1 + dd * dd - L2 * L2) / (2 * L1 * dd)), th = a - b;
+      const kx = px + L1 * Math.cos(th), ky = py + L1 * Math.sin(th), fx = px + dd * Math.cos(a), fy = py + dd * Math.sin(a);
+      ring(c, px, py, L1, FAINT, 1.5, [4, 5]); ring(c, fx, fy, L2, FAINT, 1.5, [4, 5]);
+      line(c, px, py, kx, ky, 4, WH); line(c, kx, ky, fx, fy, 4, WH);
+      line(c, px, py, px + L1 * 0.9, py, 1.2, FAINT);
+      c.save(); c.strokeStyle = O; c.lineWidth = 1.6; c.beginPath(); c.arc(px, py, L1 * 0.28, 0, th, th < 0); c.stroke(); c.restore();
+      const a2 = Math.atan2(fy - ky, fx - kx); c.save(); c.strokeStyle = GR; c.lineWidth = 1.4; c.beginPath(); c.arc(kx, ky, L1 * 0.22, th, a2, a2 < th); c.stroke(); c.restore();
+      txt(c, "θ1", px + L1 * 0.4, py + (th > 0 ? 1 : -1) * L1 * 0.12, w * 0.032, O); txt(c, "θ2", kx + L1 * 0.28, ky + L1 * 0.02, w * 0.032, WH);
+      dot(c, px, py, 6, O); dot(c, kx, ky, 5, WH); ring(c, tx, ty, 9 + 2 * Math.sin(t * 4), O, 1.6); line(c, tx - 14, ty, tx + 14, ty, 1, GR); line(c, tx, ty - 14, tx, ty + 14, 1, GR); dot(c, fx, fy, 4, O);
+    },
+    gait(c, w, h, t) {                                                           // creep: one foot lifts at a time, the support triangle follows
+      const cx = w * 0.5, cy = h * 0.4, bw = w * 0.1, bh = h * 0.07, fo = [[-1, -1], [1, -1], [-1, 1], [1, 1]], ord = [0, 3, 1, 2], seg = Math.floor(t / 0.9) % 4, fr = (t / 0.9) % 1, up = ord[seg], lift = Math.sin(fr * Math.PI);
+      const feet = fo.map(([a, b], i) => { const out = i === up ? lift * w * 0.025 : 0; return [cx + a * (w * 0.2 + out), cy + b * (h * 0.2 + out * 0.8)]; });
+      const down = feet.filter((_, i) => i !== up);
+      c.fillStyle = "rgba(255,106,34,.2)"; c.strokeStyle = O; c.lineWidth = 2; c.beginPath(); down.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.fill(); c.stroke();
+      fo.forEach(([a, b], i) => line(c, cx + a * bw, cy + b * bh, feet[i][0], feet[i][1], 2, GR));
+      c.strokeStyle = WH; c.lineWidth = 2.5; c.strokeRect(cx - bw, cy - bh, bw * 2, bh * 2);
+      feet.forEach(([x, y], i) => { if (i === up) ring(c, x, y, w * 0.022 * (1 + lift * 0.4), O, 2.5); else dot(c, x, y, w * 0.02, WH); });
+      txt(c, `foot ${"ABCD"[up]} swings`, w * 0.5, cy + h * 0.33, w * 0.03, GR, "center");
+      const com = down.reduce((s, [x, y]) => [s[0] + x / 3, s[1] + y / 3], [0, 0]); dot(c, cx + (com[0] - cx) * 0.55, cy + (com[1] - cy) * 0.55, 4.5, "#fff");
+    },
+    terrain(c, w, h, t) {                                                        // the robot rides a scrolling profile: ramp, stairs, bumps
+      const k = w / 320, P = 560, gy = h * 0.62, g = (x) => { x = ((x % P) + P) % P; let y = 0;
+        if (x < 80) y = 0; else if (x < 180) y = (x - 80) * 0.36; else if (x < 250) y = 36; else if (x < 370) y = 36 - Math.floor((x - 250) / 40) * 12; else if (x < 400) y = 0; else if (x < 520) y = 9 * Math.abs(Math.sin((x - 400) / 19)); else y = 0; return y; };
+      const sc = t * 46, X = (sx) => sx / k + sc;
+      c.beginPath(); c.moveTo(0, h); for (let sx = 0; sx <= w; sx += 3) c.lineTo(sx, gy - g(X(sx)) * k); c.lineTo(w, h); c.closePath(); c.fillStyle = "rgba(255,255,255,.05)"; c.fill();
+      c.save(); c.beginPath(); c.moveTo(0, h); for (let sx = 0; sx <= w; sx += 3) c.lineTo(sx, gy - g(X(sx)) * k); c.lineTo(w, h); c.closePath(); c.clip();
+      c.strokeStyle = "rgba(255,255,255,.07)"; c.lineWidth = 1; for (let i = -h; i < w + h; i += 9) { c.beginPath(); c.moveTo(i, h); c.lineTo(i + h * 0.6, gy - 60 * k); c.stroke(); } c.restore();
+      c.beginPath(); for (let sx = 0; sx <= w; sx += 3) { const y = gy - g(X(sx)) * k; sx ? c.lineTo(sx, y) : c.moveTo(sx, y); } c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 2.2; c.stroke();
+      const bx = w * 0.5, sep = 34 * k, yb = gy - g(X(bx - sep / 2)) * k, yf = gy - g(X(bx + sep / 2)) * k, ang = Math.atan2(yf - yb, sep), my = (yb + yf) / 2 - 30 * k;
+      c.save(); c.translate(bx, my); c.rotate(ang); c.strokeStyle = O; c.lineWidth = 3; c.strokeRect(-20 * k, -6 * k, 40 * k, 12 * k); c.restore();
+      if (Math.abs(ang) > 0.04) txt(c, `${Math.abs(Math.round(ang * 57.3))}°`, bx + 30 * k, my - 18 * k, w * 0.034, O);
+      [[-1, yb], [1, yf]].forEach(([s, y]) => { const hx = bx + s * 14 * k * Math.cos(ang), hy = my + s * 14 * k * Math.sin(ang) + 6 * k; line(c, hx, hy, bx + s * sep / 2, y, 2.5, WH); dot(c, bx + s * sep / 2, y, 3.2 * k + 1, O); });
+    },
+    sim(c, w, h, t) {                                                            // a wireframe body is dropped, squashes and settles: the contact model
+      const gy = h * 0.6, T = 3.2, s = t % T, bw = w * 0.3, bh = h * 0.08, rest = gy - h * 0.2, drop = h * 0.2;
+      let dy; if (s < 0.55) dy = -drop * (1 - (s / 0.55) ** 2); else { const u = s - 0.55; dy = -h * 0.045 * Math.exp(-4 * u) * Math.sin(16 * u); }
+      const by = rest + dy, cx = w * 0.5;
+      line(c, w * 0.08, gy, w * 0.92, gy, 2, GR);
+      const feet = [cx - bw * 0.62, cx + bw * 0.62];
+      c.save(); c.strokeStyle = "rgba(255,255,255,.06)"; c.lineWidth = 1; for (let i = -h; i < w + h; i += 9) { c.beginPath(); c.moveTo(i, h); c.lineTo(i + h * 0.5, gy + 4); c.stroke(); } c.restore();
+      if (s < 0.55) { c.save(); c.setLineDash([3, 4]); [0.7, 0.45, 0.2].forEach((f) => { c.strokeStyle = `rgba(255,255,255,${0.1 + f * 0.1})`; c.strokeRect(cx - bw / 2, rest - drop * (1 - (1 - f) * (s / 0.55) ** 2) - drop * f * 0.2, bw, bh * 1.4); }); c.restore(); }
+      feet.forEach((fx, i) => { const hx = cx + (i ? 1 : -1) * bw * 0.4; line(c, hx, by + bh, fx, gy, 2.5, WH); dot(c, fx, gy, 4, O); });
+      if (s > 0.55 && s < 1.2) { const u2 = 1 - (s - 0.55) / 0.65; feet.forEach((fx) => { line(c, fx, gy - 4, fx, gy - 4 - u2 * h * 0.14, 2, O); line(c, fx - 4, gy - 4 - u2 * h * 0.14 + 5, fx, gy - 4 - u2 * h * 0.14, 2, O); line(c, fx + 4, gy - 4 - u2 * h * 0.14 + 5, fx, gy - 4 - u2 * h * 0.14, 2, O); }); }
+      c.strokeStyle = O; c.lineWidth = 2.5; c.strokeRect(cx - bw / 2, by, bw, bh * 1.4);
+      c.strokeStyle = GR; c.lineWidth = 1.5; c.setLineDash([3, 3]); [[-0.3, 0.5], [0, 0.5], [0.3, 0.5]].forEach(([fx]) => c.strokeRect(cx + fx * bw - bw * 0.1, by + bh * 0.25, bw * 0.2, bh * 0.9)); c.setLineDash([]);
+      if (s > 0.55 && s < 1.5) { const u = (s - 0.55) / 0.95; c.globalAlpha = 1 - u; feet.forEach((fx) => { c.strokeStyle = O; c.lineWidth = 1.5; c.beginPath(); c.ellipse(fx, gy, 8 + u * 30, 3 + u * 8, 0, 0, 7); c.stroke(); }); c.globalAlpha = 1; }
+    },
+    s2r(c, w, h, t) {                                                            // the real robot and its sim twin walk in step; two timing bars close the gap
+      const u = Math.min(w, h * 1.5), T = 3.4, ph = (t % T) / T, sw = Math.sin(ph * Math.PI * 2), s = u * 0.05;
+      const lx = w * 0.27, rx = w * 0.73, y = h * 0.36, off = sw * u * 0.06;
+      robotTop(c, lx + off, y, s, WH, GR); robotTop(c, rx + off, y, s, O, "rgba(255,106,34,.45)");
+      c.strokeStyle = FAINT; c.lineWidth = 1.5; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(lx + s * 2.4, y); c.lineTo(rx - s * 2.4, y); c.stroke(); c.setLineDash([]);
+      dot(c, w * 0.5, y, 3 + 1.5 * Math.sin(ph * Math.PI * 4), O);
+      const bx = w * 0.14, bw = w * 0.72, k = Math.min(1, ph / 0.8), by = h * 0.62, bh = Math.max(4, h * 0.035);
+      txt(c, "REAL", lx, y - h * 0.2, w * 0.03, WH, "center"); txt(c, "SIM", rx, y - h * 0.2, w * 0.03, O, "center");
+      [[WH, 1, 0], [O, 0.62 + 0.34 * k, 1]].forEach(([col, f, i]) => { const yy = by + i * bh * 2.4; c.fillStyle = "rgba(255,255,255,.08)"; c.beginPath(); c.roundRect(bx, yy, bw, bh, bh / 2); c.fill();
+        c.fillStyle = col; c.beginPath(); c.roundRect(bx, yy, bw * f * 0.94, bh, bh / 2); c.fill(); });
+    },
+    play(c, w, h, t) {                                                           // arrow keys light up in turn and the robot nudges that way
+      const u = Math.min(w, h * 2.7), cx = w * 0.5, cy = h * 0.4, ks = u * 0.085, gp = u * 0.11, seq = Math.floor(t / 0.85) % 4, dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]], fr = (t / 0.85) % 1;
+      dirs.forEach(([a, b], i) => { const x = cx + a * gp, y = cy + b * gp, on = i === seq; c.fillStyle = on ? O : "rgba(255,255,255,.05)"; c.strokeStyle = on ? O : GR; c.lineWidth = 2; c.beginPath(); c.roundRect(x - ks / 2, y - ks / 2, ks, ks, 8); c.fill(); c.stroke();
+        c.fillStyle = on ? "#fff" : GR; c.beginPath(); const r = ks * 0.2; c.moveTo(x + a * r * 1.3 - b * r, y + b * r * 1.3 + a * r); c.lineTo(x + a * r * 1.3 + b * r, y + b * r * 1.3 - a * r); c.lineTo(x - a * r * 0.9, y - b * r * 0.9); c.closePath(); c.fill(); });
+      const nudge = Math.sin(fr * Math.PI) * u * 0.018; for (let i = 0; i < 4; i++) { const ox = -dirs[seq][0] * (u * 0.06 + i * u * 0.025), oy = -dirs[seq][1] * (u * 0.06 + i * u * 0.025); c.save(); c.globalAlpha = (0.4 - i * 0.09) * fr; robotTop(c, cx + ox, cy + oy, u * 0.03, GR, GR); c.restore(); }
+       robotTop(c, cx + dirs[seq][0] * nudge, cy + dirs[seq][1] * nudge, u * 0.03, WH, GR);
+    },
+  };
+  const arts = [...document.querySelectorAll("canvas.tile-art[data-art]")];
+  if (arts.length) {
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches, vis = new Set(); let raf = 0, t0 = performance.now();
+    const paint = (cv, t) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2), r = cv.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+      backdrop(c, w, h); try { ART[cv.dataset.art](c, w, h, t); } catch (e) { /* a drawing error must never take the page down */ }
+    };
+    const loop = (now) => { const t = (now - t0) / 1000; vis.forEach((cv) => paint(cv, t)); raf = vis.size ? requestAnimationFrame(loop) : 0; };
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { vis.add(e.target); paint(e.target, still ? 1.6 : (performance.now() - t0) / 1000); } else vis.delete(e.target);
+      if (!still && vis.size && !raf) raf = requestAnimationFrame(loop);
+    }), { rootMargin: "60px" });
+    arts.forEach((cv) => io.observe(cv));
+  }
 }

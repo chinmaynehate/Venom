@@ -6,8 +6,8 @@
 <title>Venom — 12-DOF Sprawling Quadruped · Design &amp; Sim2Real</title>
 <meta name="description" content="System design and physics simulation of Venom, a 12-DOF sprawling quadruped robot.">
 <meta name="color-scheme" content="dark">
-<link rel="stylesheet" href="style.css?v=112">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "./ik.js": "./ik.js?v=112", "./constants.js": "./constants.js?v=112", "./ui.js": "./ui.js?v=112", "./hero.js": "./hero.js?v=112", "./rig.js": "./rig.js?v=112", "./s4.js": "./s4.js?v=112" } }</script>
+<link rel="stylesheet" href="style.css?v=155">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "./ik.js": "./ik.js?v=141", "./constants.js": "./constants.js?v=141", "./ui.js": "./ui.js?v=146", "./hero.js": "./hero.js?v=141", "./rig.js": "./rig.js?v=141", "./s4.js": "./s4.js?v=141" } }</script>
 </head>
 <body>
 
@@ -19,14 +19,14 @@
       <div class="tabs">
         <a href="index.html" class="on" aria-current="page">Overview</a>
         <a href="journey.html">Journey</a>
-        <a href="ik.html">Inverse Kinematics</a>
-        <a href="gait.html">Gait Generation</a>
-        <a href="terrain.html">Terrain Navigation</a>
-        <a href="simulation.html">Simulation Modelling</a>
-        <a href="simulation-results.html">Simulation Results</a>
+        <a href="ik.html">Kinematics</a>
+        <a href="gait.html">Gait</a>
+        <a href="terrain.html">Terrain</a>
+        <a href="simulation.html">Simulation</a>
+        <a href="simulation-results.html">Sim 2 Real</a>
       </div>
     </div>
-    <a class="nav-play" href="play.html">▶ Play with Venom</a>
+    <a class="nav-play" href="play.html">▶ Play</a>
   </div>
 </nav>
 
@@ -38,28 +38,37 @@
       <span class="pill">12 DOF · Sprawling</span>
     </div>
     <h1>Venom</h1>
-    <p class="lede">A 12-DOF sprawling quadruped, and its simulation twin.</p>
+    <p class="lede">A 12-DOF sprawling quadruped, rebuilt as a simulation that runs the same controller.</p>
     <p class="links">
-      <a href="ik.html">Inverse Kinematics →</a>
+      <a href="play.html">▶ Play with it</a>
       <a href="https://github.com/chinmaynehate/Venom">Source</a>
       <a href="https://www.youtube.com/watch?v=NFO0sFC34yE&amp;t=108s">Demo video</a>
     </p>
-    <p class="play-note">The playground is a fake visualisation. For real physics, see <a href="simulation-results.html">MuJoCo</a>.</p>
   </div>
 </header>
 
-<nav class="sticky" aria-label="Design sections"><div class="wrap">
-  <a href="#physical">The project</a>
-  <a href="#sim">Simulation</a>
-  <a href="#calculator">Trade-offs</a>
+<nav class="sticky" aria-label="Overview sections"><div class="wrap">
+  <a href="#what">What it is</a>
+  <a href="#physical">Real vs simulated</a>
+  <a href="#explore">Explore</a>
 </div></nav>
 
 <main class="wrap">
 
-<!-- ======================================================= 1. Physical Robot vs Simulation Twin -->
+<!-- ======================================================= 1. What it is -->
+<section id="what" class="compact-section">
+  <div class="stats" aria-label="Venom at a glance">
+    <div><b>12</b><span>joints, three per leg</span></div>
+    <div><b>4</b><span>legs in a sprawling stance</span></div>
+    <div><b>2018</b><span>first walked, still going</span></div>
+    <div><b>1</b><span>controller, real robot and simulation</span></div>
+  </div>
+  <p class="what-text">Venom is built from laser-cut acrylic plates, Bioloid brackets and balloon-wrapped feet. It walks on timed foot targets and analytical inverse kinematics. This site rebuilds it as a physics simulation that runs the same controller, so we can test how far the original design really goes.</p>
+</section>
+
+<!-- ======================================================= 2. Physical Robot vs Simulation -->
 <section id="physical">
-  <h2><span class="n">1</span>From working robot to simulation twin</h2>
-  <p>Venom was a working 12-DOF quadruped built from laser-cut acrylic plates, Bioloid brackets, and balloon-wrapped feet. The original demo proved that the mechanism and gait were viable; it did not explain how robust the system was or how to improve it.</p>
+  <h2><span class="n">1</span>Real and simulated, side by side</h2>
 
   <div class="compare-head">
     <fieldset id="p-view">
@@ -72,176 +81,33 @@
 
   <div class="compare-grid">
     <figure class="photo-frame">
-      <img id="img-real" src="assets/img/real_front.jpg" alt="Physical Venom quadruped robot built with white acrylic plates and servos">
+      <img id="img-real" loading="lazy" decoding="async" src="assets/img/real_front.jpg" alt="Physical Venom quadruped robot built with white acrylic plates and servos">
       <figcaption class="photo-cap">
         <span class="photo-tag">Physical · 2018</span>
         <span id="cap-real">Acrylic sandwich chassis + rubber balloon feet</span>
       </figcaption>
     </figure>
     <figure class="photo-frame">
-      <img id="img-sim" src="assets/img/sim_front.jpg" alt="Physics simulation twin of Venom matched to the physical robot pose">
+      <img id="img-sim" loading="lazy" decoding="async" src="assets/img/sim_front.jpg" alt="Physics simulation of Venom matched to the physical robot pose">
       <figcaption class="photo-cap">
-        <span class="photo-tag sim">Simulation Twin</span>
+        <span class="photo-tag sim">Simulation</span>
         <span id="cap-sim">CAD STL meshes + calibrated contact model</span>
       </figcaption>
     </figure>
   </div>
-
-  <div class="philosophy-strip" aria-label="Engineering approach">
-    <div><b>Baseline</b><span>Preserve the original robot, gait, and controller.</span></div>
-    <div><b>Validate</b><span>Measure kinematics, stability, terrain limits, and model fidelity.</span></div>
-    <div><b>Improve</b><span>Explore feedback, adaptive foot placement, and disturbance rejection.</span></div>
-  </div>
 </section>
 
-<!-- ======================================================= 2. Understanding locomotion -->
-<section id="locomotion" class="compact-section">
-  <h2><span class="n">2</span>The original controller is our baseline</h2>
-  <p>The current system uses predefined foot trajectories, inverse kinematics, and joint commands. We want to understand where that baseline succeeds before adding more sophisticated feedback.</p>
-  <p class="links"><a href="gait.html">Read the gait notes →</a><a href="ik.html">See the IK model →</a></p>
-</section>
-
-<!-- ======================================================= 3. Simulation & Sim2Real -->
-<section id="sim">
-  <h2><span class="n">3</span>From demonstration to experiment</h2>
-  <p>Simulation lets us vary terrain, friction, actuator behaviour, mass distribution, and gait parameters systematically instead of relying only on successful demonstrations. The detailed modelling decisions live in the <a href="simulation.html">Simulation Modelling</a> and <a href="simulation-results.html">Simulation Results</a> tabs.</p>
-
-  <div class="compare-head">
-    <fieldset id="h-target">
-      <legend>Runtime HAL target</legend>
-      <label><input type="radio" name="htarget" value="sim" checked> Simulation Twin (<code>hw_sim.py</code>)</label>
-      <label><input type="radio" name="htarget" value="robot"> Physical Robot (Jetson Nano)</label>
-    </fieldset>
-  </div>
-
-  <div class="pipe" aria-label="Sim2Real pipeline">
-    <div class="pipe-node">
-      <b>01 · Control</b>
-      <strong>Unmodified Gait Loop</strong>
-      <span><code>Quadruped.py</code> emits foot targets and calls <code>time.sleep()</code> between steps.</span>
-    </div>
-    <div class="pipe-node">
-      <b>02 · Kinematics</b>
-      <strong>Analytical Leg IK</strong>
-      <span><code>getInverse(x, y, z)</code> maps targets to joint angles; servo clamps run downstream.</span>
-    </div>
-    <div class="pipe-node hot">
-      <b>03 · Actuation</b>
-      <strong id="s-act-title">AX-12A Torque-Speed Loop</strong>
-      <span id="s-act-sub">Position PD + reflected 254:1 armature clipped to the DC stall-to-no-load line.</span>
-    </div>
-    <div class="pipe-node hot">
-      <b>04 · Sensing</b>
-      <strong id="s-imu-title">Noisy 80 Hz IMUModel</strong>
-      <span id="s-imu-sub">25 ms latency, Gaussian noise, wandering pitch/roll bias, and yaw drift.</span>
-    </div>
-  </div>
-
-  <div class="sim-gallery">
-    <figure class="photo-frame">
-      <img src="assets/img/sim_gravel.jpg" alt="Autonomous walk over 8 cm gravel in simulation">
-      <figcaption class="photo-cap">
-        <span class="photo-tag sim">Gravel · 8 cm</span>
-        <span>IMU heading + side-step recovery</span>
-      </figcaption>
-    </figure>
-  </div>
-</section>
-
-<!-- ======================================================= Explore the technical work -->
-<section id="explore" class="compact-section">
-  <h2>Explore the work</h2>
-  <div class="explore-links">
-    <a class="explore-link" href="ik.html"><span>Inverse kinematics</span><small>Validate the geometric model</small><b>↗</b></a>
-    <a class="explore-link" href="gait.html"><span>Gait generation</span><small>Understand the walking baseline</small><b>↗</b></a>
-    <a class="explore-link" href="terrain.html"><span>Terrain benchmarks</span><small>Find operating limits</small><b>↗</b></a>
-    <a class="explore-link" href="simulation.html"><span>Simulation fidelity</span><small>Compare model and hardware</small><b>↗</b></a>
-  </div>
-</section>
-
-<!-- ======================================================= 4. Actuator & Payload Calculator -->
-<section id="calculator">
-  <h2><span class="n">4</span>One engineering tool</h2>
-  <p>Use the calculator to explore how actuator choice, mass assumptions, stance geometry, and safety factor affect payload headroom.</p>
-
-  <div class="payload-ref" aria-label="Physical robot carrying its payload">
-    <figure class="photo-frame">
-      <img src="assets/img/payload_carry_closeup.jpg" alt="Venom with a Jetson board and heatsink, battery, voltage regulator and wiring on the top plates, and a mast with a white shade, legs wrapped in navy fabric sleeves" loading="lazy">
-      <figcaption class="photo-cap">
-        <span class="photo-tag">Reference payload</span>
-        <span>Jetson, battery, regulator, wiring and mast on the plate stack</span>
-      </figcaption>
-    </figure>
-    <figure class="photo-frame">
-      <img src="assets/img/payload_carry_walk.jpg" alt="Venom walking outdoors on granite paving with the full payload fitted" loading="lazy">
-      <figcaption class="photo-cap">
-        <span class="photo-tag">Loaded walk</span>
-        <span>Full payload, outdoors</span>
-      </figcaption>
-    </figure>
-    <figure class="photo-frame">
-      <img src="assets/img/payload_bare_legs.jpg" alt="Venom with bare black leg plates and coloured foot tips, same payload stack on top" loading="lazy">
-      <figcaption class="photo-cap">
-        <span class="photo-tag">Bare legs</span>
-        <span>Leg plates without sleeves</span>
-      </figcaption>
-    </figure>
-  </div>
-  <p class="payload-note">The mass sliders below stand in for what these photos show: the Jetson with its heatsink and wiring, the LiPo and regulator, and the fasteners and mast.</p>
-
-  <div class="calc-grid">
-    <div class="controls">
-      <fieldset id="c-servo">
-        <legend>Servo actuator</legend>
-        <label><input type="radio" name="cservo" value="ax12" checked> AX-12A (15.3 kg·cm)</label>
-        <label><input type="radio" name="cservo" value="pwm20"> Min Spec (20 kg·cm)</label>
-        <label><input type="radio" name="cservo" value="coreless35"> Coreless (35 kg·cm)</label>
-        <label><input type="radio" name="cservo" value="custom"> Custom</label>
-      </fieldset>
-      <label id="c-tq-wrap">Servo stall torque (kg·cm) <output id="c-tq-o"></output><input id="c-tq" type="range" min="10" max="45" step="0.5" value="15.3"></label>
-      <div class="assumption-group">
-        <span class="step-tag">Mass assumptions</span>
-        <label>LiPo battery (g) <output id="c-bat-o"></output><input id="c-bat" type="range" min="150" max="900" step="25" value="350"></label>
-        <label>Jetson, wiring &amp; regulator (g) <output id="c-compute-o"></output><input id="c-compute" type="range" min="80" max="500" step="10" value="180"></label>
-        <label>Fasteners &amp; hardware margin (g) <output id="c-fast-o"></output><input id="c-fast" type="range" min="0" max="300" step="10" value="80"></label>
-      </div>
-      <fieldset id="c-gait">
-        <legend>Support regime</legend>
-        <label><input type="radio" name="cgait" value="stand"> 4-leg stand</label>
-        <label><input type="radio" name="cgait" value="creep" checked> 3-leg creep</label>
-        <label><input type="radio" name="cgait" value="trot"> 2-leg trot</label>
-      </fieldset>
-      <label>Femur lever arm x (cm) <output id="c-arm-o"></output><input id="c-arm" type="range" min="6" max="15" step="0.5" value="9"></label>
-      <label>Torque safety factor <output id="c-sf-o"></output><input id="c-sf" type="range" min="1.2" max="3.0" step="0.1" value="2.0"></label>
-    </div>
-
-    <div class="card calc-out">
-      <div class="calc-hero">
-        <div class="calc-stat">
-          <span>Available payload</span>
-          <b id="c-pay">—</b>
-          <em id="c-gross">—</em>
-        </div>
-        <div class="calc-stat">
-          <span>Dry robot mass</span>
-          <b id="c-dry">—</b>
-          <em id="c-servo-mass">—</em>
-        </div>
-      </div>
-
-      <div class="bar-meter">
-        <div class="bar-meter-head"><span>Worst-case femur torque (dry)</span><b id="c-femur-tq">—</b></div>
-        <div class="bar-trk" id="c-tq-trk"><i id="c-tq-fill"></i></div>
-      </div>
-
-      <div class="bar-meter">
-        <div class="bar-meter-head"><span>Dry mass breakdown</span><b id="c-mass-sum">—</b></div>
-        <div class="mass-stack" id="mass-stack" role="img" aria-label="Dry mass distribution bar"></div>
-        <div class="mass-legend" id="mass-legend"></div>
-      </div>
-
-      <div class="status" id="c-status" role="status"></div>
-    </div>
+<!-- ======================================================= 3. Where to go next -->
+<section id="explore">
+  <h2><span class="n">2</span>Where to go next</h2>
+  <div class="tiles">
+    <a class="tile" href="journey.html"><canvas class="tile-art" data-art="journey" aria-hidden="true"></canvas><span class="tile-t"><b>Journey</b><small>From aluminium frame to simulation twin</small></span></a>
+    <a class="tile" href="ik.html"><canvas class="tile-art" data-art="ik" aria-hidden="true"></canvas><span class="tile-t"><b>Kinematics</b><small>How a foot target becomes joint angles</small></span></a>
+    <a class="tile" href="gait.html"><canvas class="tile-art" data-art="gait" aria-hidden="true"></canvas><span class="tile-t"><b>Gait</b><small>Creep, trot and turning on the spot</small></span></a>
+    <a class="tile" href="terrain.html"><canvas class="tile-art" data-art="terrain" aria-hidden="true"></canvas><span class="tile-t"><b>Terrain</b><small>Slopes, stairs and gravel: where it breaks</small></span></a>
+    <a class="tile" href="simulation.html"><canvas class="tile-art" data-art="sim" aria-hidden="true"></canvas><span class="tile-t"><b>Simulation</b><small>What the physics model contains</small></span></a>
+    <a class="tile" href="simulation-results.html"><canvas class="tile-art" data-art="s2r" aria-hidden="true"></canvas><span class="tile-t"><b>Sim 2 Real</b><small>How closely the simulation matches the robot</small></span></a>
+    <a class="tile tile-play" href="play.html"><canvas class="tile-art" data-art="play" aria-hidden="true"></canvas><span class="tile-t"><b>▶ Play</b><small>Drive the robot yourself</small></span></a>
   </div>
 </section>
 
@@ -249,10 +115,10 @@
 
 <footer><div class="wrap">
   <p>Venom · MIT.</p>
-  <p><a href="ik.html">Inverse Kinematics</a> · <a href="https://github.com/chinmaynehate/Venom">GitHub</a> · <a href="https://www.youtube.com/watch?v=NFO0sFC34yE&amp;t=108s">Demo video</a></p>
+  <p><a href="ik.html">Kinematics</a> · <a href="https://github.com/chinmaynehate/Venom">GitHub</a> · <a href="https://www.youtube.com/watch?v=NFO0sFC34yE&amp;t=108s">Demo video</a></p>
 </div></footer>
 
-<noscript><div class="wrap"><p>Enable JavaScript for the 3D robot, morphology blueprint, and payload calculator.</p></div></noscript>
-<script type="module" src="home.js?v=112"></script>
+<noscript><div class="wrap"><p>Enable JavaScript for the 3D robot and morphology blueprint.</p></div></noscript>
+<script type="module" src="home.js?v=210"></script>
 </body>
 </html>

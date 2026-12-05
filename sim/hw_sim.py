@@ -12,7 +12,7 @@ Servo -> joint mapping inverts pwmServo.writeAngle (raw = ik*dir + fixed):
     ik_angle = (raw - fixed) * dir ;  knee joint = ik_angle - 90   (getInverse adds +90 for the knee servo)
 The dir / fixed values are read from the Leg objects that Quadruped.setParams configured.
 """
-import sys, types, io, time as _time, math, contextlib
+import os, sys, types, io, time as _time, math, contextlib
 import numpy as np
 import mujoco
 import hw_stub, venom_model as vm, servo_spec as sv
@@ -57,7 +57,9 @@ class IMUModel:
     YAW_DRIFT = 1.0             # deg per sqrt(minute): random-walk yaw drift
 
     def __init__(self, seed=0):
-        self.rng = np.random.default_rng(seed)
+        self.rng = np.random.default_rng(int(os.environ.get("VENOM_IMU_SEED", seed)))
+        k = float(os.environ.get("VENOM_IMU_NOISE", "1"))            # sensitivity studies scale the noise and the bias together
+        self.noise, self.bias_sd = np.array(self.NOISE) * k, self.BIAS_SD * k
         self.bias = np.zeros(3)
         self.samples = []       # (time, yaw, pitch, roll) delivered after LAG
         self.next_t = 0.0
@@ -69,9 +71,9 @@ class IMUModel:
     def sample(self, t, true_ypr):
         dt = 1.0 / self.RATE
         a = math.exp(-dt / self.BIAS_TAU)                   # Ornstein-Uhlenbeck pitch / roll bias
-        self.bias[1:] = a * self.bias[1:] + self.BIAS_SD * math.sqrt(1 - a * a) * self.rng.standard_normal(2)
+        self.bias[1:] = a * self.bias[1:] + self.bias_sd * math.sqrt(1 - a * a) * self.rng.standard_normal(2)
         self.bias[0] += self.YAW_DRIFT * math.sqrt(dt / 60.0) * self.rng.standard_normal()
-        v = np.array(true_ypr) + self.bias + np.array(self.NOISE) * self.rng.standard_normal(3)
+        v = np.array(true_ypr) + self.bias + self.noise * self.rng.standard_normal(3)
         v[0] = (v[0] + 180) % 360 - 180
         self.samples.append((t, *v))
         if len(self.samples) > 64:
@@ -87,8 +89,8 @@ class IMUModel:
 
 class SimWorld:
     def __init__(self, record=None, fps=30, size=(960, 540), start_height=vm.START_Z, electronics_xy=(0.0, 0.0),
-                 terrain=None, imu="realistic", imu_seed=0):
-        self.m = vm.load(start_height, electronics_xy, terrain)
+                 terrain=None, imu="realistic", imu_seed=0, payload_kg=0.0):
+        self.m = vm.load(start_height, electronics_xy, terrain, payload_kg)
         self.d = mujoco.MjData(self.m)
         self.dt = self.m.opt.timestep
         self.map = {}                    # (kit, ch) -> (actuator idx, dir, fixed, offset_deg)
@@ -131,12 +133,15 @@ class SimWorld:
                 s = leg.joints[ji]
                 self.map[(s.kit, s.index)] = (self._act[f"{jn}_{vm.LEG_NAMES[li]}"], s.dirVector, s.fixedPoint, off)
 
+    WRITE_LATENCY = float(os.environ.get("VENOM_WRITE_LATENCY", "0"))   # s each servo write blocks (I2C + Python on the real robot); 0 = instant
+
     def _on_write(self, kit, ch, raw):
         ent = self.map.get((kit, ch))
         if ent is None:
             self.warnings += 1; return
         act, direction, fixed, off = ent
         self.cmd[act] = math.radians((raw - fixed) * direction + off)
+        if self.WRITE_LATENCY: self.advance(self.WRITE_LATENCY)
 
     # ---- time ----
     def snap_to_ctrl(self, height=vm.START_Z, pitch_deg=0.0):

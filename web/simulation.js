@@ -101,9 +101,18 @@ const axes = (ctx, w, h, m, xl, yl) => {
   new IntersectionObserver((e) => { if (e[0].isIntersecting) start().catch((err) => { console.error(err); const m = el.querySelector(".msg"); if (m) m.textContent = "The 3D view could not start: " + err.message; }); }, { rootMargin: "400px" }).observe(el);
 }
 
+/* ---- tiny animation helper: runs fn(dt) every frame while the canvas is on screen; `idle()` is true until the user touches the controls ---- */
+function animateWhileVisible(cv, fn) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return { poke() {}, idle: () => false };
+  let on = false, last = 0, touched = -1e9;
+  const loop = (t) => { if (!on) return; const dt = Math.min(0.05, (t - last) / 1000 || 0); last = t; fn(dt); requestAnimationFrame(loop); };
+  new IntersectionObserver((e) => { const v = e[0].isIntersecting; if (v && !on) { on = true; last = performance.now(); requestAnimationFrame(loop); } else if (!v) on = false; }).observe(cv);
+  return { poke() { touched = performance.now(); }, idle: () => performance.now() - touched > 4000 };
+}
+
 /* ---- servo torque-speed line (AX-12A: 1.5 N·m stall, 354 deg/s no-load) ---- */
 {
-  const STALL = 1.5, W0 = 354, cv = $("#servo-cv"), st = { w: 120 };
+  const STALL = 1.5, W0 = 354, cv = $("#servo-cv"), st = { w: 120 }, pose = { cmd: 0, act: 0 };
   const torque = (w) => STALL * Math.min(1, Math.max(0.05, 1 - Math.abs(w) / W0));
   const draw = () => {
     const { w, h, ctx } = fit(cv); ctx.clearRect(0, 0, w, h);
@@ -117,17 +126,54 @@ const axes = (ctx, w, h, m, xl, yl) => {
     ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(px, h - m.b); ctx.lineTo(px, py); ctx.lineTo(m.l, py); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fill();
   };
-  bindRange($("#sv-w"), $("#sv-w-o"), 0, (v) => { st.w = v; show(); });
-  const show = () => {
-    const t = torque(st.w);
-    setText($("#sv-t"), fmt(t, 2) + " N·m"); setText($("#sv-t2"), fmt(t / 0.0980665, 1) + " kg·cm"); setText($("#sv-p"), Math.round(t / STALL * 100) + "%"); draw();
+  // the joint itself: a servo body, its horn, a bracket link and the load it has to swing; dashed ghost = the command
+  const jcv = $("#joint-cv");
+  const drawJoint = () => {
+    const { w, h, ctx } = fit(jcv); ctx.clearRect(0, 0, w, h);
+    const f = torque(st.w) / STALL, u = Math.min(w / 4.6, h / 3.3), px = w / 2 - u * 0.55, py = h * 0.46;       // shaft position
+    const link = (ang, ghost) => {
+      ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
+      ctx.beginPath(); ctx.roundRect(-u * 0.3, -u * 0.22, u * 2.55, u * 0.44, u * 0.22);
+      if (ghost) { ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); }
+      else { ctx.fillStyle = "#cfcac1"; ctx.fill(); }
+      ctx.restore();
+    };
+    const load = (ang, ghost) => {
+      ctx.beginPath(); ctx.arc(px + Math.cos(ang) * u * 2.25, py + Math.sin(ang) * u * 2.25, u * 0.34, 0, 7);
+      if (ghost) { ctx.setLineDash([3, 3]); ctx.strokeStyle = "rgba(255,255,255,0.4)"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]); }
+      else { ctx.fillStyle = f < 0.35 ? "#ff7a5c" : ORANGE; ctx.fill(); }
+    };
+    link(pose.cmd, true); load(pose.cmd, true);
+    ctx.fillStyle = "#2a2724"; ctx.strokeStyle = "#4a4641"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(px - u * 1.5, py - u * 0.72, u * 1.7, u * 1.44, u * 0.14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ORANGE; ctx.fillRect(px - u * 1.5, py - u * 0.72, u * 0.16, u * 1.44);
+    ctx.fillStyle = "rgba(255,255,255,0.55)"; ctx.font = `${Math.max(9, u * 0.22)}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.fillText("AX-12A", px - u * 0.82, py + u * 0.08);
+    link(pose.act, false); load(pose.act, false);
+    ctx.fillStyle = "#e9e6df"; ctx.beginPath(); ctx.arc(px, py, u * 0.3, 0, 7); ctx.fill();
+    ctx.fillStyle = "#6b6760"; ctx.beginPath(); ctx.arc(px, py, u * 0.1, 0, 7); ctx.fill();
+    const lag = Math.abs(pose.cmd - pose.act) * 180 / Math.PI;
+    ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.textAlign = "center";
+    ctx.fillText(st.w < 5 ? "holding the load" : lag < 4 ? "keeps up with the command" : lag < 14 ? "falls a little behind" : "can't keep up: too fast", w / 2, h - 6);
   };
-  onRedraw(cv, draw); show();
+  let ph = 0, cmdPh = 0;
+  const anim = animateWhileVisible(cv, (dt) => {
+    if (anim.idle()) { ph += dt * 0.35; st.w = W0 * (0.5 - 0.5 * Math.cos(ph)); sv.set(Math.round(st.w)); texts(); }
+    const A = 0.62, f = torque(st.w) / STALL;                                // command swings +-35 deg at a peak speed of w; the arm follows with a pull that shrinks as torque falls
+    cmdPh += (st.w * Math.PI / 180 / A) * dt; pose.cmd = A * Math.sin(cmdPh);
+    pose.act += (pose.cmd - pose.act) * Math.min(1, (2 + 30 * f * f) * dt * (st.w < 5 ? 3 : 1)); draw(); drawJoint();
+  });
+  const sv = bindRange($("#sv-w"), $("#sv-w-o"), 0, (v) => { st.w = v; anim.poke(); show(); });
+  const texts = () => {
+    const t = torque(st.w);
+    setText($("#sv-t"), fmt(t, 2) + " N·m"); setText($("#sv-t2"), fmt(t / 0.0980665, 1) + " kg·cm"); setText($("#sv-p"), Math.round(t / STALL * 100) + "%");
+  };
+  const show = () => { texts(); draw(); };
+  onRedraw(cv, draw); onRedraw(jcv, drawJoint); show(); drawJoint();
 }
 
 /* ---- foot contact: friction cone on a slope (rubber balloon over the end-effector ball) ---- */
 {
   const cv = $("#fr-cv"), st = { mu: 1.5, a: 10 };
+  let slide = 0, sv = 0, ph = 0;
   const draw = () => {
     const { w, h, ctx } = fit(cv); ctx.clearRect(0, 0, w, h);
     const th = st.a * Math.PI / 180, slip = Math.tan(th) > st.mu, cx = w * 0.5, cy = h * 0.62, L = Math.min(w, h) * 0.5;
@@ -138,7 +184,9 @@ const axes = (ctx, w, h, m, xl, yl) => {
     const half = Math.atan(st.mu), len = L * 0.9;                              // friction cone: forces inside it are held
     ctx.fillStyle = slip ? "rgba(255,92,92,0.14)" : "rgba(255,106,34,0.16)"; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.moveTo(0, -R); ctx.lineTo(len * Math.sin(-half), -R - len * Math.cos(half)); ctx.arc(0, -R, len, -Math.PI / 2 - half, -Math.PI / 2 + half); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#f5b642"; ctx.beginPath(); ctx.arc(0, -R, R, 0, 7); ctx.fill();   // the balloon-covered foot
+    ctx.fillStyle = slip ? "rgba(255,92,92,0.35)" : "rgba(245,182,66,0.3)"; ctx.beginPath(); ctx.arc(0, -R, R, 0, 7); ctx.fill();       // where the foot was placed
+    ctx.fillStyle = slip ? "#ff8a6a" : "#f5b642"; ctx.beginPath(); ctx.ellipse(slide, -R * (slip ? 1 : 0.94), R * (slip ? 1.1 : 1.06), R * (slip ? 1 : 0.94), 0, 0, 7); ctx.fill();   // the balloon-covered foot: squashed when it grips, slides when it can't
+    if (slip && slide < -R) { ctx.strokeStyle = "rgba(255,138,106,0.5)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -R * 0.3); ctx.lineTo(slide + R, -R * 0.3); ctx.stroke(); }
     ctx.restore();
     const arrow = (x0, y0, dx, dy, c, label) => {
       ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + dx, y0 + dy); ctx.stroke();
@@ -151,15 +199,25 @@ const axes = (ctx, w, h, m, xl, yl) => {
     ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left";
     ctx.fillText("Dashed cone: forces the contact can hold.", 12, 20); ctx.fillText("Weight inside the cone: the foot stays.", 12, 36);
   };
-  const show = () => {
+  const texts = () => {
     const need = Math.tan(st.a * Math.PI / 180), use = need / st.mu;
     setText($("#fr-need"), "μ " + fmt(need, 2)); setText($("#fr-need2"), `${Math.round(use * 100)}% of the available grip`);
     setText($("#fr-max"), fmt(Math.atan(st.mu) * 180 / Math.PI, 0) + "°");
-    $("#fr-need").className = use > 1 ? "bad" : ""; draw();
+    const c = use > 1 ? "bad" : ""; if ($("#fr-need").className !== c) $("#fr-need").className = c;
   };
-  const mu = bindRange($("#fr-mu"), $("#fr-mu-o"), 2, (v) => { st.mu = v; show(); });
-  bindRange($("#fr-a"), $("#fr-a-o"), 0, (v) => { st.a = v; show(); });
-  $$('input[name="frfoot"]').forEach((r) => r.addEventListener("change", () => { mu.set(+r.value); st.mu = +r.value; show(); }));
+  const show = () => { texts(); draw(); };
+  let ang;
+  const anim = animateWhileVisible(cv, (dt) => {
+    if (anim.idle()) { ph += dt * 0.3; st.a = 4 + 54 * (0.5 - 0.5 * Math.cos(ph)); ang.set(Math.round(st.a)); texts(); }       // slowly tilt the slope until the foot lets go
+    const th = st.a * Math.PI / 180;
+    if (Math.tan(th) > st.mu) {                                           // beyond the friction cone: it slides downhill, then is put back
+      sv += 160 * (Math.sin(th) - st.mu * Math.cos(th)) * dt; slide -= sv * dt; if (slide < -Math.min(cv.clientWidth, cv.clientHeight) * 0.5) { slide = 0; sv = 0; }
+    } else { slide = 0; sv = 0; }
+    draw();
+  });
+  const mu = bindRange($("#fr-mu"), $("#fr-mu-o"), 2, (v) => { st.mu = v; anim.poke(); show(); });
+  ang = bindRange($("#fr-a"), $("#fr-a-o"), 0, (v) => { st.a = v; anim.poke(); show(); });
+  $$('input[name="frfoot"]').forEach((r) => r.addEventListener("change", () => { mu.set(+r.value); st.mu = +r.value; anim.poke(); show(); }));
   onRedraw(cv, draw); show();
 }
 
