@@ -39,7 +39,7 @@
   </asset>
 
   <worldbody>
-    <body name="trunk" pos="0 0 0.19">
+    <body name="trunk" pos="0 0 0.17">
       <joint name="root" type="free"/>
       <geom name="plate_base" size="0.077 0.0806417 0.0015" pos="0 0 -0.042" type="box" group="3" mass="0"/>
       <geom pos="0 0 -0.0435" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="3" mass="0.1398" mesh="frame_base"/>
@@ -73,11 +73,11 @@
       <site name="imu" pos="0 0 -0.0235"/>
       <body name="hip_A" pos="0.11236 0.116 0" quat="0.92388 0 0 0.382683">
         <joint name="yaw_A" range="-1.5708 1.5708" armature="0.005" damping="0.05" axis="0 0 -1"/>
-        <geom size="0.016 0.02 0.022" pos="0.03375 0 -0.022" type="box" contype="0" conaffinity="0" group="3" mass="0.015"/>
+        <geom size="0.016 0.02 0.0175" pos="0.03375 0 -0.0175" type="box" contype="0" conaffinity="0" group="3" mass="0.015"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_yaw_horn"/>
-        <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.71 0.73 1" mass="0" mesh="v_hip_bracket"/>
-        <geom pos="0.045 0 -0.055" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
-        <body name="femur_A" pos="0.045 0 -0.055">
+        <geom pos="-2.498e-16 0 9.02056e-17" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.71 0.73 1" mass="0" mesh="v_hip_bracket"/>
+        <geom pos="0.045 0 -0.035" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
+        <body name="femur_A" pos="0.045 0 -0.035">
           <joint name="femur_A" range="-1.74533 2.0944" armature="0.005" damping="0.05" axis="0 -1 0"/>
           <geom size="0.012 0.018 0.013" pos="0.038 0 0" type="box" contype="0" conaffinity="0" group="3" mass="0.008"/>
           <geom size="0.025 0.016 0.02" pos="0.013 0 0" type="box" contype="0" conaffinity="0" group="3" mass="0.0546"/>
@@ -97,7 +97,7 @@
             <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
             <geom pos="0 0.021 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.94 0.94 0.91 1" mass="0" mesh="v_tibia_plate"/>
             <geom pos="0 -0.021 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.94 0.94 0.91 1" mass="0" mesh="v_tibia_plate"/>
-            <geom pos="0.159 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.86 0.15 0.13 1" mass="0" mesh="v_foot_clamp"/>
+            <geom pos="0.162 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.86 0.15 0.13 1" mass="0" mesh="v_foot_clamp"/>
             <geom name="foot_A" size="0.012" pos="0.163 0 0" condim="6" priority="1" friction="1.5 0.03 0.003" solref="0.01" solimp="0.8 0.95 0.004" margin="0.002" gap="0.002" rgba="0.98 0.82 0.1 1" mass="0.008"/>
             <site name="tip_A" size="0.004" pos="0.163 0 0" group="4"/>
           </body>
@@ -105,11 +105,11 @@
       </body>
       <body name="hip_B" pos="-0.11236 0.116 0" quat="0.382683 0 0 0.92388">
         <joint name="yaw_B" range="-1.5708 1.5708" armature="0.005" damping="0.05" axis="0 0 -1"/>
-        <geom size="0.016 0.02 0.022" pos="0.03375 0 -0.022" type="box" contype="0" conaffinity="0" group="3" mass="0.015"/>
+        <geom size="0.016 0.02 0.0175" pos="0.03375 0 -0.0175" type="box" contype="0" conaffinity="0" group="3" mass="0.015"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_yaw_horn"/>
-        <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.71 0.73 1" mass="0" mesh="v_hip_bracket"/>
-        <geom pos="0.045 0 -0.055" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
-        <body name="femur_B" pos="0.045 0 -0.055">
+        <geom pos="-2.498e-16 0 9.02056e-17" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.71 0.73 1" mass="0" mesh="v_hip_bracket"/>
+        <geom pos="0.045 0 -0.035" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
+        <body name="femur_B" pos="0.045 0 -0.035">
           <joint name="femur_B" range="-1.74533 2.0944" armature="0.005" damping="0.05" axis="0 -1 0"/>
           <geom size="0.012 0.018 0.013" pos="0.038 0 0" type="box" contype="0" conaffinity="0" group="3" mass="0.008"/>
           <geom size="0.025 0.016 0.02" pos="0.013 0 0" type="box" contype="0" conaffinity="0" group="3" mass="0.0546"/>
@@ -129,7 +129,7 @@
             <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
             <geom pos="0 0.021 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.94 0.94 0.91 1" mass="0" mesh="v_tibia_plate"/>
             <geom pos="0 -0.021 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.94 0.94 0.91 1" mass="0" mesh="v_tibia_plate"/>
-            <geom pos="0.159 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.86 0.15 0.13 1" mass="0" mesh="v_foot_clamp"/>
+            <geom pos="0.162 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.86 0.15 0.13 1" mass="0" mesh="v_foot_clamp"/>
             <geom name="foot_B" size="0.012" pos="0.163 0 0" condim="6" priority="1" friction="1.5 0.03 0.003" solref="0.01" solimp="0.8 0.95 0.004" margin="0.002" gap="0.002" rgba="0.98 0.82 0.1 1" mass="0.008"/>
             <site name="tip_B" size="0.004" pos="0.163 0 0" group="4"/>
           </body>
@@ -137,11 +137,11 @@
       </body>
       <body name="hip_C" pos="-0.11236 -0.116 0" quat="0.382683 0 0 -0.92388">
         <joint name="yaw_C" range="-1.5708 1.5708" armature="0.005" damping="0.05"/>
-        <geom size="0.016 0.02 0.022" pos="0.03375 0 -0.022" type="box" contype="0" conaffinity="0" group="3" mass="0.015"/>
+        <geom size="0.016 0.02 0.0175" pos="0.03375 0 -0.0175" type="box" contype="0" conaffinity="0" group="3" mass="0.015"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_yaw_horn"/>
-        <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.71 0.73 1" mass="0" mesh="v_hip_bracket"/>
-        <geom pos="0.045 0 -0.055" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
-        <body name="femur_C" pos="0.045 0 -0.055">
+        <geom pos="-2.498e-16 0 9.02056e-17" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.71 0.73 1" mass="0" mesh="v_hip_bracket"/>
+        <geom pos="0.045 0 -0.035" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
+        <body name="femur_C" pos="0.045 0 -0.035">
           <joint name="femur_C" range="-1.74533 2.0944" armature="0.005" damping="0.05" axis="0 -1 0"/>
           <geom size="0.012 0.018 0.013" pos="0.038 0 0" type="box" contype="0" conaffinity="0" group="3" mass="0.008"/>
           <geom size="0.025 0.016 0.02" pos="0.013 0 0" type="box" contype="0" conaffinity="0" group="3" mass="0.0546"/>
@@ -161,7 +161,7 @@
             <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
             <geom pos="0 0.021 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.94 0.94 0.91 1" mass="0" mesh="v_tibia_plate"/>
             <geom pos="0 -0.021 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.94 0.94 0.91 1" mass="0" mesh="v_tibia_plate"/>
-            <geom pos="0.159 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.86 0.15 0.13 1" mass="0" mesh="v_foot_clamp"/>
+            <geom pos="0.162 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.86 0.15 0.13 1" mass="0" mesh="v_foot_clamp"/>
             <geom name="foot_C" size="0.012" pos="0.163 0 0" condim="6" priority="1" friction="1.5 0.03 0.003" solref="0.01" solimp="0.8 0.95 0.004" margin="0.002" gap="0.002" rgba="0.98 0.82 0.1 1" mass="0.008"/>
             <site name="tip_C" size="0.004" pos="0.163 0 0" group="4"/>
           </body>
@@ -169,11 +169,11 @@
       </body>
       <body name="hip_D" pos="0.11236 -0.116 0" quat="0.92388 0 0 -0.382683">
         <joint name="yaw_D" range="-1.5708 1.5708" armature="0.005" damping="0.05"/>
-        <geom size="0.016 0.02 0.022" pos="0.03375 0 -0.022" type="box" contype="0" conaffinity="0" group="3" mass="0.015"/>
+        <geom size="0.016 0.02 0.0175" pos="0.03375 0 -0.0175" type="box" contype="0" conaffinity="0" group="3" mass="0.015"/>
         <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_yaw_horn"/>
-        <geom type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.71 0.73 1" mass="0" mesh="v_hip_bracket"/>
-        <geom pos="0.045 0 -0.055" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
-        <body name="femur_D" pos="0.045 0 -0.055">
+        <geom pos="-2.498e-16 0 9.02056e-17" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.7 0.71 0.73 1" mass="0" mesh="v_hip_bracket"/>
+        <geom pos="0.045 0 -0.035" quat="0 0 0 1" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
+        <body name="femur_D" pos="0.045 0 -0.035">
           <joint name="femur_D" range="-1.74533 2.0944" armature="0.005" damping="0.05" axis="0 -1 0"/>
           <geom size="0.012 0.018 0.013" pos="0.038 0 0" type="box" contype="0" conaffinity="0" group="3" mass="0.008"/>
           <geom size="0.025 0.016 0.02" pos="0.013 0 0" type="box" contype="0" conaffinity="0" group="3" mass="0.0546"/>
@@ -193,7 +193,7 @@
             <geom quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.3 0.31 0.33 1" mass="0" mesh="v_ax12_horn"/>
             <geom pos="0 0.021 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.94 0.94 0.91 1" mass="0" mesh="v_tibia_plate"/>
             <geom pos="0 -0.021 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.94 0.94 0.91 1" mass="0" mesh="v_tibia_plate"/>
-            <geom pos="0.159 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.86 0.15 0.13 1" mass="0" mesh="v_foot_clamp"/>
+            <geom pos="0.162 0 0" quat="1 0 0 0" type="mesh" contype="0" conaffinity="0" group="1" rgba="0.86 0.15 0.13 1" mass="0" mesh="v_foot_clamp"/>
             <geom name="foot_D" size="0.012" pos="0.163 0 0" condim="6" priority="1" friction="1.5 0.03 0.003" solref="0.01" solimp="0.8 0.95 0.004" margin="0.002" gap="0.002" rgba="0.98 0.82 0.1 1" mass="0.008"/>
             <site name="tip_D" size="0.004" pos="0.163 0 0" group="4"/>
           </body>
@@ -218,6 +218,6 @@
   </actuator>
 
   <keyframe>
-    <key name="stand" qpos="-6.42788e-07 -4.85414e-06 0.183061 1 0 0 0 0.165187 0.643986 -2.02695 -0.165095 0.643985 -2.02695 -0.165194 0.643984 -2.02695 0.165121 0.643978 -2.02694" ctrl="0.165149 0.636774 -2.02162 -0.165149 0.636774 -2.02162 -0.165149 0.636774 -2.02162 0.165149 0.636774 -2.02162"/>
+    <key name="stand" qpos="-5.57267e-07 -5.06792e-06 0.163061 1 0 0 0 0.165188 0.64399 -2.02695 -0.165093 0.643986 -2.02695 -0.165195 0.643988 -2.02695 0.16512 0.643984 -2.02695" ctrl="0.165149 0.636774 -2.02162 -0.165149 0.636774 -2.02162 -0.165149 0.636774 -2.02162 0.165149 0.636774 -2.02162"/>
   </keyframe>
 </mujoco>
