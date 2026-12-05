@@ -64,6 +64,25 @@ The IMU (`hw_sim.IMUModel`) behaves like the robot's MPU-9250 with RTIMULib: 80 
 noise, a wandering pitch / roll bias and yaw drift. `--ideal-imu` gives the true angles instead.
 The noise figures are estimates; measure them on the robot to refine them.
 
+## Sensitivity and calibration
+
+```shell
+.venv/bin/python sim/sensitivity.py   # a few minutes; writes sim/sensitivity.json
+```
+
+Re-runs the ramp, stairs and gravel results while the two least certain numbers vary: foot friction and IMU noise (20 noise seeds per ramp cell, 10 rock layouts per gravel cell, 252 runs).
+Stairs count as success when the goal region is reached. Environment overrides used by the sweep:
+
+| Variable | Effect |
+|---|---|
+| `VENOM_FOOT_MU` | sliding friction of the feet (default 1.5) |
+| `VENOM_IMU_NOISE` | scales IMU noise and bias (default 1) |
+| `VENOM_IMU_SEED` | IMU noise seed |
+| `VENOM_WRITE_LATENCY` | seconds each servo write blocks, to mimic I2C and Python overhead (default 0) |
+
+Findings: levelling lowers peak tilt in every level run; nothing climbs the ramp at μ 0.4; doubling IMU noise costs the ramp at μ 1.5 (14/20); 8 cm gravel succeeds 7/10 or better in every cell.
+Cycle times in footage are estimated by autocorrelation of motion energy, checked against sim clips with known timing.
+
 ## Results
 
 | | |

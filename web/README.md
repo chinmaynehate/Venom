@@ -1,6 +1,6 @@
-# Venom IK explainer
+# Venom website
 
-A static, no-backend page that explains the inverse kinematics of the 12-DOF quadruped Venom, driven by the real CAD model.
+A static, no-backend site for the 12-DOF quadruped Venom: kinematics, gaits, terrain, the MuJoCo model and a sim-to-real comparison, driven by the real CAD model.
 Plain HTML, CSS and ES modules; three.js 0.170.0 is vendored in `vendor/` (MIT, licence included).
 
 **Credit.** The inverse kinematics and the robot code are from the Venom project (2018), Society of Robotics and Automation, VJTI.
@@ -21,17 +21,20 @@ Then open <http://localhost:8077/>.
 
 | Path | What |
 | --- | --- |
-| `index.html`, `home.js`, `style.css` | homepage design document, physical-vs-simulation gallery, modelling notes, MuJoCo pipeline, morphology and actuator/payload calculator |
-| `ik.html`, `main.js` | interactive inverse-kinematics explainer |
-| `gait.html`, `terrain.html`, `simulation.html` | concept pages for foot-target gait generation, terrain adaptation, and the MuJoCo Sim2Real boundary |
-| `ik.js` | the one shared kinematics module: port of `getInverse`, forward kinematics, servo mapping, leg mounting |
-| `constants.js` | **generated**, every number on the page (link lengths, servo offsets, gait constants, leg mounts) |
-| `s1.js` … `s5.js`, `legdemo.js`, `plane.js`, `rig.js`, `ui.js`, `main.js` | section scripts and helpers; 3D sections load lazily |
-| `hero.js`, `dotpad.js`, `widgets.js` | the 3D hero robot, the dot-matrix foot-target pad, ring gauges and the joint-range tick meter |
-| `assets/venom.glb` | rigged CAD (about 1.1 MB) |
-| `assets/physics.json` | the simulation's physics shapes per link, for the Simulation tab |
-| `tools/` | generators for `constants.js`, the GLB and `physics.json` (`export_physics.py`) |
-| `verify/` | Python-vs-JS cross-check, test vectors, result |
+| `index.html`, `home.js` | overview: stats, real vs simulated, 2D explore tiles |
+| `journey.html`, `journey.js` | the build story, 2018 to now |
+| `ik.html`, `main.js` | inverse kinematics: one leg, two solutions, reach and limits, the maths |
+| `gait.html`, `terrain.html` | gait generation (creep, trot, turning, spot rotate, dynamic creep) and terrain limits |
+| `simulation.html`, `simulation.js` | what the physics model contains: loop, actuator, contact, sensor, purpose and known estimates |
+| `simulation-results.html`, `simulation-results.js`, `reality.js` | Sim 2 Real: verdict scorecard, footage side by side, calibration bars, robustness table |
+| `play.html` | drive the robot yourself |
+| `pet.js`, `mascot.js` | mini venoms (overview only, they roam the edges) and the per-page mascot |
+| `ik.js`, `constants.js` | shared kinematics port; **generated** constants |
+| `rig.js`, `playsim.js`, `ui.js`, `widgets.js`, `hero.js`, `dotpad.js` | 3D rig, kinematic walker, page chrome, gauges, hero |
+| `assets/` | rigged CAD (`venom.glb`), photos, hardware footage and simulation clips |
+| `tools/`, `verify/` | generators for `constants.js`, the GLB and `physics.json`; Python-vs-JS cross-check |
+
+Autoplay videos load only while on screen. Keep clips short, and give each a poster.
 
 ## Regenerating
 
