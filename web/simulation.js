@@ -125,6 +125,44 @@ const axes = (ctx, w, h, m, xl, yl) => {
   onRedraw(cv, draw); show();
 }
 
+/* ---- foot contact: friction cone on a slope (rubber balloon over the end-effector ball) ---- */
+{
+  const cv = $("#fr-cv"), st = { mu: 1.5, a: 10 };
+  const draw = () => {
+    const { w, h, ctx } = fit(cv); ctx.clearRect(0, 0, w, h);
+    const th = st.a * Math.PI / 180, slip = Math.tan(th) > st.mu, cx = w * 0.5, cy = h * 0.62, L = Math.min(w, h) * 0.5;
+    const col = slip ? "#ff5c5c" : ORANGE, R = Math.min(w, h) * 0.034;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-th);                       // slope frame: x along the slope (uphill right), y up from the surface
+    ctx.fillStyle = "rgba(255,255,255,0.07)"; ctx.fillRect(-w, 0, 2 * w, h);
+    ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(w, 0); ctx.stroke();
+    const half = Math.atan(st.mu), len = L * 0.9;                              // friction cone: forces inside it are held
+    ctx.fillStyle = slip ? "rgba(255,92,92,0.14)" : "rgba(255,106,34,0.16)"; ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(0, -R); ctx.lineTo(len * Math.sin(-half), -R - len * Math.cos(half)); ctx.arc(0, -R, len, -Math.PI / 2 - half, -Math.PI / 2 + half); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#f5b642"; ctx.beginPath(); ctx.arc(0, -R, R, 0, 7); ctx.fill();   // the balloon-covered foot
+    ctx.restore();
+    const arrow = (x0, y0, dx, dy, c, label) => {
+      ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + dx, y0 + dy); ctx.stroke();
+      const a = Math.atan2(dy, dx); ctx.beginPath(); ctx.moveTo(x0 + dx, y0 + dy); ctx.lineTo(x0 + dx - 9 * Math.cos(a - 0.4), y0 + dy - 9 * Math.sin(a - 0.4)); ctx.lineTo(x0 + dx - 9 * Math.cos(a + 0.4), y0 + dy - 9 * Math.sin(a + 0.4)); ctx.fill();
+      ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left"; ctx.fillText(label, x0 + dx + 6, y0 + dy + 4);
+    };
+    const fx = cx + R * Math.sin(th), fy = cy - R * Math.cos(th), g = L * 0.7;  // foot centre in canvas, weight straight down
+    arrow(fx, fy, 0, g, "#9aa3b2", "weight");
+    arrow(fx, fy, -g * Math.sin(th) * Math.cos(th), g * Math.sin(th) * Math.sin(th), slip ? "#ff5c5c" : "#6fb1ff", "sliding part");
+    ctx.fillStyle = "rgba(255,255,255,0.7)"; ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left";
+    ctx.fillText("Dashed cone: forces the contact can hold.", 12, 20); ctx.fillText("Weight inside the cone: the foot stays.", 12, 36);
+  };
+  const show = () => {
+    const need = Math.tan(st.a * Math.PI / 180), use = need / st.mu;
+    setText($("#fr-need"), "μ " + fmt(need, 2)); setText($("#fr-need2"), `${Math.round(use * 100)}% of the available grip`);
+    setText($("#fr-max"), fmt(Math.atan(st.mu) * 180 / Math.PI, 0) + "°");
+    $("#fr-need").className = use > 1 ? "bad" : ""; draw();
+  };
+  const mu = bindRange($("#fr-mu"), $("#fr-mu-o"), 2, (v) => { st.mu = v; show(); });
+  bindRange($("#fr-a"), $("#fr-a-o"), 0, (v) => { st.a = v; show(); });
+  $$('input[name="frfoot"]').forEach((r) => r.addEventListener("change", () => { mu.set(+r.value); st.mu = +r.value; show(); }));
+  onRedraw(cv, draw); show();
+}
+
 /* ---- IMU model: true tilt vs what the controller reads ---- */
 {
   const cv = $("#imu-cv"), RATE = 80, WIN = 10, TAU = 30, N = 4096;

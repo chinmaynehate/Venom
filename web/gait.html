@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Venom — Gait Generation</title>
-<meta name="description" content="Creep and trot gait timing, stability, turning, joint angles and a Fourier foot-path prototype for the Venom quadruped.">
+<meta name="description" content="Creep and trot gait timing, stability, turning, joint angles, a Fourier foot-path prototype, spot rotate and dynamic creep for the Venom quadruped.">
 <meta name="color-scheme" content="dark">
-<link rel="stylesheet" href="style.css?v=71">
-<script type="importmap">{ "imports": { "./ik.js": "./ik.js?v=71", "./constants.js": "./constants.js?v=71", "./ui.js": "./ui.js?v=71", "./widgets.js": "./widgets.js?v=71" } }</script>
+<link rel="stylesheet" href="style.css?v=90">
+<script type="importmap">{ "imports": { "./ik.js": "./ik.js?v=90", "./constants.js": "./constants.js?v=90", "./ui.js": "./ui.js?v=90", "./widgets.js": "./widgets.js?v=90", "three": "./vendor/three.module.min.js", "./rig.js": "./rig.js?v=90" } }</script>
 </head>
 <body>
 
@@ -21,7 +21,8 @@
         <a href="ik.html">Inverse Kinematics</a>
         <a href="gait.html" class="on" aria-current="page">Gait Generation</a>
         <a href="terrain.html">Terrain Navigation</a>
-        <a href="simulation.html">Simulation</a>
+        <a href="simulation.html">Simulation Modelling</a>
+        <a href="simulation-results.html">Simulation Results</a>
       </div>
     </div>
   </div>
@@ -29,9 +30,9 @@
 
 <header class="wrap tab-head">
   <section class="tab-hero">
-    <div class="eyebrow"><span class="pill on">Foot-target control</span><span class="pill">Creep · Trot · Fourier prototype</span></div>
+    <div class="eyebrow"><span class="pill on">Foot-target control</span><span class="pill">Creep · Trot · Spot rotate · Dynamic creep · Fourier prototype</span></div>
     <h1>Gait generation</h1>
-    <p class="lede">A gait is a timed list of foot targets. The planner picks which feet are down; inverse kinematics turns every target into the same twelve joint angles.</p>
+    <p class="lede">A gait is a timed list of foot targets. The planner picks which feet are down; inverse kinematics turns every target into the same twelve joint angles. We initially explored only two gaits, <b>creep</b> and <b>trot</b>; spot rotate and dynamic creep came later, built on the creep.</p>
   </section>
 </header>
 
@@ -40,6 +41,8 @@
   <a href="#g2">2 Turning</a>
   <a href="#g3">3 Joints</a>
   <a href="#g4">4 Fourier</a>
+  <a href="#g5">5 Spot rotate</a>
+  <a href="#g6">6 Dynamic creep</a>
 </div></nav>
 
 <main class="wrap tab-page">
@@ -47,9 +50,14 @@
 <!-- ======================================================= 1 timing and stability -->
 <section id="g1">
   <h2><span class="n">1</span>Which feet are down</h2>
-  <p>Seen from above, in the body frame. The <b>creep</b> lifts one foot at a time and shifts the body so the centre of mass (white dot) stays inside the triangle of the other three. The <b>trot</b> lifts diagonal pairs: faster, but only two feet are down.</p>
-  <div class="grid2">
-    <div>
+  <p>Only the creep and the trot were explored at first (spot rotate and dynamic creep, sections 5 and 6, build on the creep). Seen from above, in the body frame; orange is the support polygon, white the centre of mass.</p>
+  <div class="philosophy-strip proto-brief">
+    <div><b>Problem</b><span>Lifting a foot to step leaves fewer feet on the ground. If the centre of mass falls outside the polygon of the feet still down, the robot tips.</span></div>
+    <div><b>How it solves it</b><span>The <b>creep</b> lifts one foot at a time and shifts the body first, so the centre of mass stays inside the triangle of the other three. The <b>trot</b> lifts diagonal pairs together: faster, with only two feet down.</span></div>
+    <div><b>Results</b><span>Creep: 3.6 s cycle, 4.9 cm per cycle (1.4 cm/s), always at least three feet down and the centre of mass at least 1.7 cm inside. Trot: 1.5 s cycle, 9.9 cm per cycle (6.6 cm/s), about 4.7 times faster, balanced dynamically.</span></div>
+  </div>
+  <div class="gpair">
+    <div class="gcell">
       <canvas id="g1-top" class="plane" role="img" aria-label="Top view of the four feet in the body frame with the support polygon and the centre of mass, animated through one gait cycle"></canvas>
       <div class="legend" aria-hidden="true">
         <span><svg viewBox="0 0 34 14"><circle cx="17" cy="7" r="5" fill="#ff6a22"/></svg>foot down</span>
@@ -58,68 +66,83 @@
         <span><svg viewBox="0 0 34 14"><circle cx="17" cy="7" r="5" fill="#fff"/></svg>centre of mass</span>
       </div>
     </div>
-    <div class="card">
-      <canvas id="g1-diag" class="plot" style="height:150px" role="img" aria-label="Gait diagram: when each leg is in the air during one cycle"></canvas>
-      <canvas id="g1-margin" class="plot" style="height:190px" role="img" aria-label="Stability margin of the centre of mass against time"></canvas>
-      <p class="note">Top: orange bars are swing. Bottom: distance from the centre of mass to the edge of the support polygon; below zero it is outside.</p>
-    </div>
+  <div class="stage g-stage" id="g1-3d" aria-label="3D view of the whole robot"><div class="msg">Loading 3D robot…</div></div>
   </div>
-  <div class="controls">
+  <div class="controls gctl">
     <fieldset><legend>Gait</legend><label><input type="radio" name="g1gait" value="creep" checked> Creep</label><label><input type="radio" name="g1gait" value="trot"> Trot</label></fieldset>
     <button id="g1-play" type="button">❚❚ Pause</button>
     <label>Cycle position <output id="g1-t-o"></output><input id="g1-t" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the gait cycle"></label>
     <label>Speed <output id="g1-speed-o"></output><input id="g1-speed" type="range" min="0.25" max="3" step="0.05" value="1" aria-label="Playback speed"></label>
   </div>
+  <div class="card gplots">
+      <canvas id="g1-diag" class="plot" role="img" aria-label="Gait diagram: when each leg is in the air during one cycle"></canvas>
+      <canvas id="g1-margin" class="plot" role="img" aria-label="Stability margin of the centre of mass against time"></canvas>
+  </div>
+  <p class="note">Top: orange bars are swing. Bottom: distance from the centre of mass to the edge of the support polygon; below zero it is outside.</p>
   <div class="gstats">
     <div class="calc-stat"><span>Cycle time</span><b id="g1-s-cycle">—</b><em id="g1-s-duty">—</em></div>
     <div class="calc-stat"><span>Advance per cycle</span><b id="g1-s-adv">—</b><em>from the planted feet</em></div>
     <div class="calc-stat"><span>Mean speed</span><b id="g1-s-speed">—</b><em>commanded, no slip</em></div>
     <div class="calc-stat"><span>Feet down (min)</span><b id="g1-s-min">—</b><em id="g1-s-margin">—</em></div>
   </div>
-  <div class="status ok" id="g1-status" role="status"></div>
   <p class="note">Positions are the commanded foot targets through <code>legToTrunk</code>. Each leg’s y axis is tangential (45° to the body), so feet move diagonally; the sideways parts cancel across the four legs. Lift, swing and drop each take the code’s delay (0.2 s creep, 0.25 s trot). The 0.3 s body shift is assumed.</p>
+  <p class="note">The same cycle on the whole robot (drag to orbit). Orange: support polygon; white: centre of mass. Servos slew at the AX-12A top speed, so the legs lag a fast command. Body motion follows the planted feet; foot slip is ignored.</p>
 </section>
 
 <!-- ======================================================= 2 turning -->
 <section id="g2">
   <h2><span class="n">2</span>Turning: shorten one side</h2>
-  <p><code>CreepTurn</code> steers by giving the legs on the inside of the turn a shorter stride, <code>1 − |turn|</code> of the full one, capped at <code>MAX_TURN_FACTOR</code>. The two sides then advance by different amounts each cycle.</p>
-  <div class="grid2">
-    <div>
+  <div class="philosophy-strip proto-brief">
+    <div><b>Problem</b><span>The creep walks straight. A turn must change the heading without a new gait, and shortening the front legs against the rear (<code>Creep(diffFactor)</code>) does not steer.</span></div>
+    <div><b>How it solves it</b><span><code>CreepTurn</code> splits the legs by side. The inside pair takes a stride of <code>1 − |turn|</code> times the full one, so the two sides advance by different amounts each cycle and the body swings toward the shorter side. The factor is capped at 0.6.</span></div>
+    <div><b>Results</b><span>At turn −0.4 the sides advance 2.97 and 4.95 cm per cycle: +3.2° of heading per cycle, a radius of about 72 cm. At the 0.6 cap it is +4.7° and about 42 cm. Anything tighter is done on the spot with <code>SpotRotate</code>.</span></div>
+  </div>
+  <div class="gpair">
+    <div class="gcell">
       <canvas id="g2-path" class="plane" role="img" aria-label="Predicted body path over ten creep cycles for the chosen turn factor"></canvas>
     </div>
-    <div class="card">
-      <canvas id="g2-bars" class="plot" style="height:130px" role="img" aria-label="Stride length of the left and right legs"></canvas>
+  <div class="stage g-stage" id="g2-3d" aria-label="3D view of the whole robot"><div class="msg">Loading 3D robot…</div></div>
+  </div>
+  <div class="controls gctl">
+    <label>Turn factor (− left, + right) <output id="g2-turn-o"></output><input id="g2-turn" type="range" min="-1" max="1" step="0.05" value="-0.4" aria-label="Turn factor"></label>
+    <label>Playback speed <output id="g2-speed-o"></output><input id="g2-speed" type="range" min="1" max="8" step="0.5" value="4" aria-label="Playback speed"></label>
+  </div>
+  <div class="card gplots">
+      <canvas id="g2-bars" class="plot" role="img" aria-label="Stride length of the left and right legs"></canvas>
       <div class="stat-col">
         <div class="calc-stat"><span>Heading change per cycle</span><b id="g2-dth">—</b><em id="g2-rad">—</em></div>
       </div>
-    </div>
   </div>
-  <div class="controls">
-    <label>Turn factor (− left, + right) <output id="g2-turn-o"></output><input id="g2-turn" type="range" min="-1" max="1" step="0.05" value="-0.4" aria-label="Turn factor"></label>
-  </div>
-  <div class="status ok" id="g2-status" role="status"></div>
   <p class="note">Geometric estimate: a unicycle driven by the two side advances over the lateral foot spacing, no slip. Sharper than the cap, the centre of mass leaves the support in simulation, so the robot turns on the spot with <code>SpotRotate</code> instead.</p>
+  <p class="note">The robot walks the creep with this turn factor: the inside legs take shorter strides, and the heading follows the difference in side advance. The orange trail is the body centre, amber and blue the left and right foot lanes. It restarts when the turn slider moves.</p>
 </section>
 
 <!-- ======================================================= 3 joints -->
 <section id="g3">
   <h2><span class="n">3</span>From foot targets to joint angles</h2>
   <p>Every foot target goes through the same <code>getInverse</code> as on the IK page. Here is one leg over one cycle: the foot path in the leg frame, and the three joint angles it demands against the servo range.</p>
-  <div class="grid2">
-    <div>
+  <div class="philosophy-strip proto-brief">
+    <div><b>Problem</b><span>The planner thinks in foot positions, but the servos only take joint angles. Every target must be reachable, and the angles it needs must stay inside the servo range and within its speed.</span></div>
+    <div><b>How it solves it</b><span>Each foot target (x, y, z in the leg frame) goes through <code>getInverse</code>, the same solver as the IK page, giving hip yaw, femur and knee angles. These are mapped to servo values and clamped to the raw 0–180 range.</span></div>
+    <div><b>Results</b><span>Every target in a creep or trot cycle is reachable and inside the servo range. The creep comes within 5° of a limit (femur) and peaks at 270°/s; the trot has more room (at least 10°) and peaks at 146°/s, both under the 354°/s servo limit.</span></div>
+  </div>
+  <div class="gpair">
+    <div class="gcell">
       <canvas id="g3-path" class="plane" role="img" aria-label="Foot path in the leg frame, forward distance against height"></canvas>
     </div>
-    <div class="card">
+  <div class="stage g-stage" id="g3-3d" aria-label="3D view of the whole robot"><div class="msg">Loading 3D robot…</div></div>
+  </div>
+  <div class="controls gctl">
+    <fieldset><legend>Gait</legend><label><input type="radio" name="g3gait" value="creep" checked> Creep</label><label><input type="radio" name="g3gait" value="trot"> Trot</label></fieldset>
+    <label class="sel">Leg <select id="g3-leg" aria-label="Leg"><option value="0" selected>A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></label>
+    <button id="g3-play" type="button">❚❚ Pause</button>
+    <label>Cycle position <output id="g3-t-o"></output><input id="g3-t" type="range" min="0" max="1" step="0.001" value="0.3" aria-label="Position in the gait cycle"></label>
+    <label>Speed <output id="g3-speed-o"></output><input id="g3-speed" type="range" min="0.5" max="4" step="0.5" value="2" aria-label="Playback speed"></label>
+  </div>
+  <div class="card gplots">
       <canvas id="g3-yaw" class="plot" role="img" aria-label="Hip yaw angle against time"></canvas>
       <canvas id="g3-femur" class="plot" role="img" aria-label="Femur angle against time"></canvas>
       <canvas id="g3-knee" class="plot" role="img" aria-label="Knee bend against time"></canvas>
-    </div>
-  </div>
-  <div class="controls">
-    <fieldset><legend>Gait</legend><label><input type="radio" name="g3gait" value="creep" checked> Creep</label><label><input type="radio" name="g3gait" value="trot"> Trot</label></fieldset>
-    <label class="sel">Leg <select id="g3-leg" aria-label="Leg"><option value="0" selected>A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></label>
-    <label>Cycle position <output id="g3-t-o"></output><input id="g3-t" type="range" min="0" max="1" step="0.001" value="0.3" aria-label="Position in the gait cycle"></label>
   </div>
   <div class="gstats">
     <div class="calc-stat"><span>Yaw range used</span><b id="g3-s-yaw">—</b><em id="g3-m-yaw">—</em></div>
@@ -128,41 +151,122 @@
     <div class="calc-stat"><span>Peak joint rate</span><b id="g3-s-rate">—</b><em>servo max <span id="g3-max"></span>°/s</em></div>
   </div>
   <p class="note">Dashed red lines are the servo clamp (raw 0 and 180). The foot is assumed to move in a straight line between commanded targets over the code’s delay; a real servo moves to the new angle at its own speed.</p>
+  <p class="note">One leg at a time: the highlighted leg follows its foot path (blue line, dot is the current target) while the other three hold a neutral stance. The cycle loops; drag the position slider to scrub.</p>
 </section>
 
 <!-- ======================================================= 4 Fourier prototype -->
 <section id="g4">
-  <h2><span class="n">4</span>Prototype: smooth paths from a Fourier series</h2>
-  <p>The stock step is a box: lift, swing, drop, each a straight move with a stop at every corner. The prototype instead describes one stride as a piecewise curve (a linear stance, a cubic swing, a quartic lift) and rebuilds it as a <b>Fourier series</b>, so the foot follows one smooth, periodic path.</p>
-  <div class="grid2">
-    <div>
+  <h2><span class="n">4</span><span class="hl">Prototype:</span> smooth paths from a Fourier series</h2>
+  <div class="philosophy-strip proto-brief">
+    <div><b>Problem</b><span>The stock step is a box: lift, swing, drop, with a full stop at every corner. The joints must change speed instantly, peaking at 572°/s against a 354°/s servo limit, so the legs lag the commands.</span></div>
+    <div><b>How it solves it</b><span>One stride is written as a piecewise curve: a linear stance, a cubic swing and a quartic lift with matching slopes. A Fourier series then rebuilds it as one smooth, periodic path. Click a fit below to run the same leg on it.</span></div>
+    <div><b>Results</b><span>At the defaults (12 cm stroke, 2 s cycle, 8 harmonics) the series tracks the target within 0.2 cm and cuts the peak to 451°/s. That is still over the limit: the half-ellipse reaches 300°/s, and a slower cycle fixes the rest. Live numbers are in the cards below.</span></div>
+  </div>
+  <div class="gpair">
+    <div class="gcell">
       <canvas id="g4-path" class="plane" role="img" aria-label="Foot path: the box step, the piecewise target and the Fourier series, with dots at equal time steps"></canvas>
       <div class="legend" aria-hidden="true">
-        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/></svg>box step (stock)</span>
-        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--fg)" stroke-width="1.5"/></svg>piecewise target</span>
-        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--a)" stroke-width="3"/><circle cx="17" cy="7" r="3" fill="var(--a)"/></svg>Fourier series, dot every 1/40 cycle</span>
+        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="#9a968e" stroke-width="2" stroke-dasharray="4 3"/></svg>box</span>
+        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="#fff" stroke-width="2"/></svg>piecewise</span>
+        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="#ff6a22" stroke-width="2"/></svg>Fourier</span>
+        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="#6fb1ff" stroke-width="2"/></svg>half-ellipse</span>
+        <span><svg viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="#f5b642" stroke-width="2"/></svg>cycloid</span>
       </div>
     </div>
-    <div class="card">
-      <canvas id="g4-y" class="plot" role="img" aria-label="Forward position against time, target and Fourier series"></canvas>
-      <canvas id="g4-z" class="plot" role="img" aria-label="Height against time, target and Fourier series"></canvas>
-      <canvas id="g4-rate" class="plot" role="img" aria-label="Femur and knee joint rate against time, with the servo limit"></canvas>
-    </div>
+  <div class="stage g-stage" id="g4-3d" aria-label="3D view of the whole robot"><div class="msg">Loading 3D robot…</div></div>
   </div>
-  <div class="controls">
+  <div class="controls gctl">
+    <fieldset><legend>Curve fit: click to choose, the leg follows it</legend><label><input type="radio" name="g4path" value="box"> Box step</label><label><input type="radio" name="g4path" value="piece"> Piecewise</label><label><input type="radio" name="g4path" value="fourier" checked> Fourier series</label><label><input type="radio" name="g4path" value="ellipse"> Half-ellipse</label><label><input type="radio" name="g4path" value="cycloid"> Cycloid</label></fieldset>
+    <button id="g4-play" type="button">❚❚ Pause</button>
     <label>Harmonics <output id="g4-n-o"></output><input id="g4-n" type="range" min="1" max="40" step="1" value="8" aria-label="Number of harmonics"></label>
     <label>Stance share of cycle <output id="g4-dc-o"></output><input id="g4-dc" type="range" min="0.5" max="0.9" step="0.01" value="0.8" aria-label="Duty cycle"></label>
     <label>Stroke (cm) <output id="g4-stroke-o"></output><input id="g4-stroke" type="range" min="4" max="14" step="0.5" value="12" aria-label="Stroke"></label>
     <label>Lift height (cm) <output id="g4-ht-o"></output><input id="g4-ht" type="range" min="1" max="6" step="0.5" value="3.5" aria-label="Lift height"></label>
     <label>Cycle time (s) <output id="g4-T-o"></output><input id="g4-T" type="range" min="0.6" max="4" step="0.1" value="2" aria-label="Cycle time"></label>
   </div>
+  <div class="card gplots">
+      <canvas id="g4-y" class="plot" role="img" aria-label="Forward position against time, target and Fourier series"></canvas>
+      <canvas id="g4-z" class="plot" role="img" aria-label="Height against time, target and Fourier series"></canvas>
+      <canvas id="g4-rate" class="plot" role="img" aria-label="Femur and knee joint rate against time, with the servo limit"></canvas>
+  </div>
   <div class="gstats">
-    <div class="calc-stat"><span>Fit error (max)</span><b id="g4-s-err">—</b><em>cm, series vs target</em></div>
-    <div class="calc-stat"><span>Peak joint rate · box</span><b id="g4-s-box">—</b><em>servo max <span id="g4-max"></span>°/s</em></div>
-    <div class="calc-stat"><span>Peak joint rate · Fourier</span><b id="g4-s-fou">—</b><em id="g4-s-unreach">—</em></div>
-    <div class="calc-stat"><span>Peak foot speed · Fourier</span><b id="g4-s-spd">—</b><em>cm/s</em></div>
+    <div class="calc-stat"><span>Fit error (max)</span><b id="g4-s-err">—</b><em>cm, <span id="g4-sel">—</span> vs piecewise</em></div>
+    <div class="calc-stat"><span>Peak joint rate · stock box</span><b id="g4-s-box">—</b><em>servo max <span id="g4-max"></span>°/s</em></div>
+    <div class="calc-stat"><span>Peak joint rate · chosen fit</span><b id="g4-s-fou">—</b><em id="g4-s-unreach">—</em></div>
+    <div class="calc-stat"><span>Peak foot speed · chosen fit</span><b id="g4-s-spd">—</b><em>cm/s</em></div>
+    <div class="calc-stat"><span>Servo lag in 3D (max)</span><b id="g4-s-lag">—</b><em>commanded vs actual foot</em></div>
   </div>
   <p class="note">Prototype only, not in the robot’s control loop. Leg A at x = 9 cm, base height −18 cm, as in <code>trajectory_fourier.py</code>; coefficients are computed here by numerical integration instead of SymPy. The prototype’s closing segment repeats the stance line and so jumps back 15 cm at the end of the cycle; here it is continuous, so the series has no jump to ring at. With few harmonics the corners round off and the foot dips; add harmonics and the series converges on the target.</p>
+  <p class="note">One leg at a time: leg A follows the chosen curve (blue line is its path in 3D, dot the current target) while the other three hold a neutral stance. The loop runs at the cycle time. Servo lag is the largest gap between the commanded foot and where the leg actually is; with a short cycle or a sharp path the servos cannot keep up.</p>
+</section>
+
+<!-- ======================================================= 5 spot rotate -->
+<section id="g5">
+  <h2><span class="n">5</span>Spot rotate: turn without moving</h2>
+  <div class="philosophy-strip proto-brief">
+    <div><b>Problem</b><span>Turning while walking has a minimum radius: <code>CreepTurn</code> is capped at about 42 cm because sharper turns put the centre of mass outside the support. To face a new way in a tight space the robot has to rotate about its own centre.</span></div>
+    <div><b>How it solves it</b><span><code>SpotRotate</code> is a creep that rotates instead of translating. Each leg steps along the turn, tangent to the body, one at a time, then all four feet push back a quarter stride together. The left and right legs push in opposite senses, so the pushes add up to a yaw.</span></div>
+    <div><b>Results</b><span>11.4° of heading per 4.4 s cycle (2.6°/s), so a full turn takes about 32 cycles, 2 min 19 s. The centre of mass stays at least 1.2 cm inside the three planted feet, and never fewer than three feet are down.</span></div>
+  </div>
+  <div class="gpair">
+    <div class="gcell">
+      <canvas id="g5-top" class="plane" role="img" aria-label="Top view of the robot rotating on the spot: feet, support polygon, heading dial"></canvas>
+    </div>
+  <div class="stage g-stage" id="g5-3d" aria-label="3D view of the whole robot"><div class="msg">Loading 3D robot…</div></div>
+  </div>
+  <div class="controls gctl">
+    <fieldset><legend>Direction</legend><label><input type="radio" name="g5dir" value="1" checked> Left</label><label><input type="radio" name="g5dir" value="-1"> Right</label></fieldset>
+    <button id="g5-play" type="button">❚❚ Pause</button>
+    <label>Speed <output id="g5-speed-o"></output><input id="g5-speed" type="range" min="0.5" max="6" step="0.5" value="2" aria-label="Playback speed"></label>
+  </div>
+  <div class="card gplots">
+      <canvas id="g5-diag" class="plot" role="img" aria-label="Gait diagram of the spot rotate"></canvas>
+      <canvas id="g5-head" class="plot" role="img" aria-label="Heading against time over four cycles"></canvas>
+      <canvas id="g5-margin" class="plot" role="img" aria-label="Stability margin of the centre of mass against time"></canvas>
+  </div>
+  <div class="gstats">
+    <div class="calc-stat"><span>Cycle time</span><b id="g5-s-cycle">—</b><em id="g5-s-order">—</em></div>
+    <div class="calc-stat"><span>Heading per cycle</span><b id="g5-s-yaw">—</b><em id="g5-s-rate">—</em></div>
+    <div class="calc-stat"><span>One full turn</span><b id="g5-s-full">—</b><em id="g5-s-fulls">—</em></div>
+    <div class="calc-stat"><span>COM margin (min)</span><b id="g5-s-margin">—</b><em id="g5-s-feet">—</em></div>
+  </div>
+  <p class="note">Heading is estimated from the commanded feet: the planted feet are fixed to the ground, so the rigid motion they make in the body frame is the body moving the other way. No slip is assumed. Each leg starts the cycle where the last one left it, so there is no re-planting step; the first cycle from the creep stance is the tightest for the margin.</p>
+  <p class="note">The robot repeats the cycle on the spot. The orange arc on the dial is the heading turned so far; the polygon and white dot are the support and the centre of mass, as in section 1.</p>
+</section>
+
+<!-- ======================================================= 6 dynamic creep -->
+<section id="g6">
+  <h2><span class="n">6</span>Dynamic creep: find the ground</h2>
+  <div class="philosophy-strip proto-brief">
+    <div><b>Problem</b><span>The stock creep sends every foot to the same height. On uneven ground a foot lands early and props the body up, or stops short of the ground and carries nothing, and the other legs take its load while the body tips.</span></div>
+    <div><b>How it solves it</b><span><code>CREEP_DYN</code> lowers each foot from the lift height in 0.2 cm steps until the IMU shows that foot’s own corner of the body rising, then presses it in slightly. After each placement the four legs move together to hold the mean stance height, so the body does not sink.</span></div>
+    <div><b>Results</b><span>On the bumps the stock creep places its worst foot 2.1 cm off the ground; dynamic creep, within 0.4 cm. On the slope the stock creep tilts the body by up to 6.4°; dynamic creep holds it within 1.4° by giving each leg its own stance height. The price is time: an 8.6 s cycle against 3.6 s, because every foot searches down from the lift height. Live numbers are in the cards below.</span></div>
+  </div>
+  <div class="gpair">
+    <div class="gcell">
+      <canvas id="g6-side" class="plane" role="img" aria-label="Side view of the robot walking over uneven ground"></canvas>
+    </div>
+  <div class="stage g-stage" id="g6-3d" aria-label="3D view of the whole robot"><div class="msg">Loading 3D robot…</div></div>
+  </div>
+  <div class="controls gctl">
+    <fieldset><legend>Ground</legend><label><input type="radio" name="g6ter" value="flat"> Flat</label><label><input type="radio" name="g6ter" value="bumps" checked> Bumps</label><label><input type="radio" name="g6ter" value="slope"> Slope</label></fieldset>
+    <fieldset><legend>Gait</legend><label><input type="radio" name="g6mode" value="stock"> Stock creep</label><label><input type="radio" name="g6mode" value="dyn" checked> Dynamic creep</label></fieldset>
+    <button id="g6-play" type="button">❚❚ Pause</button>
+    <label>Speed <output id="g6-speed-o"></output><input id="g6-speed" type="range" min="1" max="12" step="0.5" value="4" aria-label="Playback speed"></label>
+  </div>
+  <div class="card gplots">
+      <canvas id="g6-err" class="plot" role="img" aria-label="How far each foot is from the ground when it is placed, stock and dynamic creep"></canvas>
+      <canvas id="g6-pitch" class="plot" role="img" aria-label="Body pitch against distance walked, stock and dynamic creep"></canvas>
+      <canvas id="g6-z" class="plot" role="img" aria-label="Stance height of each leg against distance walked, dynamic creep"></canvas>
+  </div>
+  <div class="gstats">
+    <div class="calc-stat"><span>Touch-down error · stock</span><b id="g6-s-err-stock">—</b><em>worst foot, above (+) or into (−) the ground</em></div>
+    <div class="calc-stat"><span>Touch-down error · dynamic</span><b id="g6-s-err-dyn">—</b><em>worst foot</em></div>
+    <div class="calc-stat"><span>Peak body pitch</span><b id="g6-s-pitch-dyn">—</b><em>dynamic · stock <span id="g6-s-pitch-stock">—</span></em></div>
+    <div class="calc-stat"><span>Body height · dynamic</span><b id="g6-s-h">—</b><em>cycle time <span id="g6-s-cyc">—</span></em></div>
+  </div>
+  <p class="note">Model, not a measurement: the ground is a height profile along the walk; the foot error is how far the foot is from the ground when it comes down, measured against the plane of the other three feet (what the IMU sees). The search steps, delays and thresholds are the constants in <code>constants.py</code>; the IMU reading is taken as the corner rising by the amount the foot is pushed below the ground. The body pose is a least-squares plane through the planted feet.</p>
+  <p class="note">Left: the same twelve-cycle walk on the chosen ground (grey: stock, orange: dynamic). Dynamic creep pays for the search with a longer cycle (the last card). Slope levelling (<code>levelBody</code>) is a separate mode and is not part of <code>CREEP_DYN</code>.</p>
 </section>
 
 </main>
@@ -173,6 +277,6 @@
 </div></footer>
 
 <noscript><div class="wrap"><p>This page needs JavaScript for the interactive demos.</p></div></noscript>
-<script type="module" src="gait.js?v=71"></script>
+<script type="module" src="gait.js?v=90"></script>
 </body>
 </html>

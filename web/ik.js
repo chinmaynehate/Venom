@@ -1,7 +1,7 @@
 // ik.js -- the one shared kinematics module for every section of the page.
 //
 // getInverse() is a line-for-line port of getInverse() in src/Quadruped/Core/kinematics.py
-// (Chinmay Nehate, 2018).  web/verify/ checks it against the Python on random targets.
+// (2018).  web/verify/ checks it against the Python on random targets.
 // Everything else here (forward kinematics, servo mapping, leg mounting) is helper code that
 // the page needs for drawing; it is not part of the robot's control code, except where a
 // comment says it follows Quadruped.py / pwmServo.py / sim/venom_model.py.

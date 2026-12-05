@@ -1,0 +1,1033 @@
+[
+ {
+  "group": "slope",
+  "label": "5|stock",
+  "gait": "creep",
+  "sim_time": 40.00000000000414,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 80.98371899323341,
+  "dy_cm": -0.9266193887980896,
+  "dist_cm": 80.98902003028985,
+  "turned_deg": -0.1450959701781187,
+  "peak_tilt_deg": 6.381864378985387,
+  "final_height_cm": 25.83007898909194,
+  "climb_cm": 6.858048239884996,
+  "unstable_pct": 12.0,
+  "goal": [
+   0.8461946980917453,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 39.00000000000292,
+  "goal_miss_cm": 3.7517515050358266
+ },
+ {
+  "group": "slope",
+  "label": "5|level",
+  "gait": "creep",
+  "sim_time": 40.600000000004876,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 79.63014615879575,
+  "dy_cm": -1.2435016016444134,
+  "dist_cm": 79.6398548058977,
+  "turned_deg": 0.32004355648476235,
+  "peak_tilt_deg": 3.004969769252169,
+  "final_height_cm": 27.52182296499248,
+  "climb_cm": 8.022243963636042,
+  "unstable_pct": 8.423645320197044,
+  "goal": [
+   0.8461946980917453,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 39.600000000003654,
+  "goal_miss_cm": 5.141584764028882
+ },
+ {
+  "group": "slope",
+  "label": "10|stock",
+  "gait": "creep",
+  "sim_time": 40.00000000000414,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 75.34108044324041,
+  "dy_cm": -3.042328976652903,
+  "dist_cm": 75.40248117905011,
+  "turned_deg": -0.5477231612611888,
+  "peak_tilt_deg": 13.971130493550467,
+  "final_height_cm": 34.961306477458784,
+  "climb_cm": 13.137130052174156,
+  "unstable_pct": 17.549999999999997,
+  "goal": [
+   0.8348077530122079,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 39.00000000000292,
+  "goal_miss_cm": 8.689706663179969
+ },
+ {
+  "group": "slope",
+  "label": "10|level",
+  "gait": "creep",
+  "sim_time": 37.30000000000084,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 78.81915235420863,
+  "dy_cm": 7.087174126474806,
+  "dist_cm": 79.13713928955812,
+  "turned_deg": 2.797339794803662,
+  "peak_tilt_deg": 5.78161200332854,
+  "final_height_cm": 38.40834835621893,
+  "climb_cm": 15.622440689577449,
+  "unstable_pct": 2.0107238605898123,
+  "goal": [
+   0.8348077530122079,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 36.29999999999962,
+  "goal_miss_cm": 8.483048170899062
+ },
+ {
+  "group": "slope",
+  "label": "15|stock",
+  "gait": "creep",
+  "sim_time": 46.000000000011475,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 74.75480244357401,
+  "dy_cm": -4.432594218820447,
+  "dist_cm": 74.88610271530025,
+  "turned_deg": -2.4450356414982366,
+  "peak_tilt_deg": 19.159711929810545,
+  "final_height_cm": 44.562532850361166,
+  "climb_cm": 19.66155771680218,
+  "unstable_pct": 6.086956521739131,
+  "goal": [
+   0.8159258262890682,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 45.00000000001025,
+  "goal_miss_cm": 8.148739283822009
+ },
+ {
+  "group": "slope",
+  "label": "15|level",
+  "gait": "creep",
+  "sim_time": 40.600000000004876,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 79.55632964254093,
+  "dy_cm": 6.16176810820234,
+  "dist_cm": 79.79459237574873,
+  "turned_deg": 2.87675288758993,
+  "peak_tilt_deg": 8.330026165662963,
+  "final_height_cm": 48.35360508176489,
+  "climb_cm": 22.45952605208631,
+  "unstable_pct": 0.3448275862068966,
+  "goal": [
+   0.8159258262890682,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 39.600000000003654,
+  "goal_miss_cm": 6.489502401440758
+ },
+ {
+  "group": "slope",
+  "label": "20|stock",
+  "gait": "creep",
+  "sim_time": 58.00000000002614,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 74.78714939476033,
+  "dy_cm": -3.463972817242826,
+  "dist_cm": 74.86732813632926,
+  "turned_deg": 0.1782050238562931,
+  "peak_tilt_deg": 24.215072770542044,
+  "final_height_cm": 54.49767373711174,
+  "climb_cm": 26.2734063304718,
+  "unstable_pct": 5.603448275862069,
+  "goal": [
+   0.7896926207859082,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 57.00000000002492,
+  "goal_miss_cm": 5.4194504565297
+ },
+ {
+  "group": "slope",
+  "label": "20|level",
+  "gait": "creep",
+  "sim_time": 40.600000000004876,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 69.6821037599304,
+  "dy_cm": 1.0305632283148594,
+  "dist_cm": 69.68972409887458,
+  "turned_deg": 3.14163920885872,
+  "peak_tilt_deg": 15.415038071985844,
+  "final_height_cm": 56.658844030672185,
+  "climb_cm": 27.42881307014781,
+  "unstable_pct": 19.926108374384235,
+  "goal": [
+   0.7896926207859082,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 39.600000000003654,
+  "goal_miss_cm": 9.342804885408091
+ },
+ {
+  "group": "slope",
+  "label": "25|stock",
+  "gait": "creep",
+  "sim_time": 93.99999999996,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 73.94605102615311,
+  "dy_cm": -9.137179193607125,
+  "dist_cm": 74.50843244880761,
+  "turned_deg": -2.5289731720034183,
+  "peak_tilt_deg": 29.21324457308582,
+  "final_height_cm": 64.25856335897572,
+  "climb_cm": 32.60157344055031,
+  "unstable_pct": 4.24468085106383,
+  "goal": [
+   0.7563077870366498,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 92.99999999996233,
+  "goal_miss_cm": 9.290808571975811
+ },
+ {
+  "group": "slope",
+  "label": "25|level",
+  "gait": "creep",
+  "sim_time": 99.99999999994601,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 69.69208740332832,
+  "dy_cm": -3.005832539227665,
+  "dist_cm": 69.75687834104271,
+  "turned_deg": -3.1217464560801886,
+  "peak_tilt_deg": 20.901469375981996,
+  "final_height_cm": 66.68418494743631,
+  "climb_cm": 34.06150210114274,
+  "unstable_pct": 19.23,
+  "goal": [
+   0.7563077870366498,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 98.99999999994834,
+  "goal_miss_cm": 6.654626750109295
+ },
+ {
+  "group": "stairs",
+  "label": "2|normal",
+  "gait": "creep",
+  "sim_time": 55.000000000022474,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 119.38530333541763,
+  "dy_cm": 3.411026767714182,
+  "dist_cm": 119.43402260704336,
+  "turned_deg": 1.9947117417126208,
+  "peak_tilt_deg": 7.0278055092237715,
+  "final_height_cm": 24.22478073637037,
+  "climb_cm": 7.936143815481428,
+  "unstable_pct": 10.727272727272727,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 54.00000000002125,
+  "goal_miss_cm": 6.569511396491694
+ },
+ {
+  "group": "stairs",
+  "label": "2|tall",
+  "gait": "creep",
+  "sim_time": 52.00000000001881,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 120.37173698558159,
+  "dy_cm": 5.018084976176431,
+  "dist_cm": 120.47628912675788,
+  "turned_deg": 1.9450022405219727,
+  "peak_tilt_deg": 10.162103805871745,
+  "final_height_cm": 26.17464776664351,
+  "climb_cm": 7.893772481685138,
+  "unstable_pct": 12.134615384615383,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 51.000000000017586,
+  "goal_miss_cm": 6.8265439869122995
+ },
+ {
+  "group": "stairs",
+  "label": "3|normal",
+  "gait": "creep",
+  "sim_time": 64.00000000002991,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 120.59427335238924,
+  "dy_cm": 2.851230293190864,
+  "dist_cm": 120.62797469731301,
+  "turned_deg": 0.52978477330376,
+  "peak_tilt_deg": 9.45994373639376,
+  "final_height_cm": 28.29436134149367,
+  "climb_cm": 12.0425235439319,
+  "unstable_pct": 9.96875,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 63.000000000032244,
+  "goal_miss_cm": 5.247987622963007
+ },
+ {
+  "group": "stairs",
+  "label": "3|tall",
+  "gait": "creep",
+  "sim_time": 58.00000000002614,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 123.90813133730445,
+  "dy_cm": 7.256961427370763,
+  "dist_cm": 124.12045963764812,
+  "turned_deg": -5.845219628258718,
+  "peak_tilt_deg": 11.530056023944198,
+  "final_height_cm": 30.784430476112647,
+  "climb_cm": 12.575918468269135,
+  "unstable_pct": 14.465517241379311,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 57.00000000002492,
+  "goal_miss_cm": 7.340014322096161
+ },
+ {
+  "group": "stairs",
+  "label": "4|normal",
+  "gait": "creep",
+  "sim_time": 150.19999999999385,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 6.712905444234598,
+  "dy_cm": 0.03622082071305208,
+  "dist_cm": 6.713003161855924,
+  "turned_deg": -2.801090984161334,
+  "peak_tilt_deg": 0.8822127155773483,
+  "final_height_cm": 16.220685734014747,
+  "climb_cm": 0.10550293919754927,
+  "unstable_pct": 5.399467376830892,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "not reached",
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "stairs",
+  "label": "4|tall",
+  "gait": "creep",
+  "sim_time": 58.00000000002614,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 115.99612562553104,
+  "dy_cm": -2.4502820337666242,
+  "dist_cm": 116.02200240548764,
+  "turned_deg": 0.8573788467579675,
+  "peak_tilt_deg": 14.835830865971884,
+  "final_height_cm": 34.132660439721946,
+  "climb_cm": 15.889964655711378,
+  "unstable_pct": 21.189655172413794,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "reached",
+  "goal_time": 57.00000000002492,
+  "goal_miss_cm": 9.251694880149696
+ },
+ {
+  "group": "stairs",
+  "label": "5|normal",
+  "gait": "creep",
+  "sim_time": 150.19999999999385,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 6.717283222355838,
+  "dy_cm": 2.334864924392622,
+  "dist_cm": 7.11150392705384,
+  "turned_deg": -2.7271781469803216,
+  "peak_tilt_deg": 0.8327571316123005,
+  "final_height_cm": 16.252336425075423,
+  "climb_cm": 0.13198087953056326,
+  "unstable_pct": 5.166444740346205,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "not reached",
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "stairs",
+  "label": "5|tall",
+  "gait": "creep",
+  "sim_time": 108.99999999992504,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 119.24043077237857,
+  "dy_cm": -16.90817726506999,
+  "dist_cm": 120.43324619559766,
+  "turned_deg": 2.2834641159348052,
+  "peak_tilt_deg": 20.312468738190226,
+  "final_height_cm": 38.23086683305888,
+  "climb_cm": 20.02782001568055,
+  "unstable_pct": 21.71559633027523,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "passed",
+  "goal_time": 107.99999999992737,
+  "goal_miss_cm": 15.838902110175843
+ },
+ {
+  "group": "stairs",
+  "label": "6|normal",
+  "gait": "creep",
+  "sim_time": 150.19999999999385,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 6.667909757712513,
+  "dy_cm": 0.6328748213267146,
+  "dist_cm": 6.697876609528357,
+  "turned_deg": -2.991495903765326,
+  "peak_tilt_deg": 0.7896033847375569,
+  "final_height_cm": 16.179695047831125,
+  "climb_cm": 0.06511053121154298,
+  "unstable_pct": 4.873501997336884,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "not reached",
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "stairs",
+  "label": "6|tall",
+  "gait": "creep",
+  "sim_time": 150.19999999999385,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 5.405863624515777,
+  "dy_cm": 0.7868678565677767,
+  "dist_cm": 5.462831001464572,
+  "turned_deg": -3.3303997580745204,
+  "peak_tilt_deg": 2.748618350679369,
+  "final_height_cm": 18.134405482234953,
+  "climb_cm": 0.17276517519775603,
+  "unstable_pct": 16.81091877496671,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "not reached",
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "stairs",
+  "label": "7|normal",
+  "gait": "creep",
+  "sim_time": 150.19999999999385,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 6.630977813606198,
+  "dy_cm": 0.7314308522514689,
+  "dist_cm": 6.671196133840089,
+  "turned_deg": -2.82415903168598,
+  "peak_tilt_deg": 0.7838157933959656,
+  "final_height_cm": 16.21574109246457,
+  "climb_cm": 0.09735895064861555,
+  "unstable_pct": 4.673768308921438,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "not reached",
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "stairs",
+  "label": "7|tall",
+  "gait": "creep",
+  "sim_time": 150.19999999999385,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 5.053546337610065,
+  "dy_cm": 0.9800265645481122,
+  "dist_cm": 5.147696830000003,
+  "turned_deg": -3.6323830837201854,
+  "peak_tilt_deg": 2.3370972669071026,
+  "final_height_cm": 18.134753244822225,
+  "climb_cm": 0.17310035449446537,
+  "unstable_pct": 16.644474034620508,
+  "goal": [
+   1.25,
+   0.0
+  ],
+  "goal_status": "not reached",
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "bumps",
+  "label": "5|creep",
+  "gait": "creep",
+  "sim_time": 120.19999999989894,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 135.82308841660125,
+  "dy_cm": -11.943212226845615,
+  "dist_cm": 136.34717329420275,
+  "turned_deg": 1.5230656257200508,
+  "peak_tilt_deg": 4.563640343709772,
+  "final_height_cm": 16.455369270030076,
+  "climb_cm": 0.3303497432639052,
+  "unstable_pct": 11.239600665557404,
+  "goal": null,
+  "goal_status": null,
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "blocks",
+  "label": "4|creep",
+  "gait": "creep",
+  "sim_time": 120.19999999989894,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 80.05983864809629,
+  "dy_cm": 8.716522844129129,
+  "dist_cm": 80.5329468903966,
+  "turned_deg": 14.290720142535974,
+  "peak_tilt_deg": 13.795021409023857,
+  "final_height_cm": 18.937182688547136,
+  "climb_cm": 1.0628757852685773,
+  "unstable_pct": 4.700499168053245,
+  "goal": null,
+  "goal_status": null,
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "hill",
+  "label": "10|creep",
+  "gait": "creep",
+  "sim_time": 120.19999999989894,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 148.49584233179834,
+  "dy_cm": 13.614684033004204,
+  "dist_cm": 149.11866017084802,
+  "turned_deg": 18.88740702183736,
+  "peak_tilt_deg": 16.790284287724898,
+  "final_height_cm": 38.893649886944395,
+  "climb_cm": 22.765704795556296,
+  "unstable_pct": 10.133111480865225,
+  "goal": null,
+  "goal_status": null,
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "bumps",
+  "label": "5|creep_dyn",
+  "gait": "creep_dyn",
+  "sim_time": 120.06399999989925,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 87.08021303467139,
+  "dy_cm": 7.305665705284108,
+  "dist_cm": 87.38613307362397,
+  "turned_deg": 24.35986915632202,
+  "peak_tilt_deg": 10.00994010845653,
+  "final_height_cm": 18.09729806432433,
+  "climb_cm": 1.6442795358240643,
+  "unstable_pct": 3.99800099950025,
+  "goal": null,
+  "goal_status": null,
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "blocks",
+  "label": "4|creep_dyn",
+  "gait": "creep_dyn",
+  "sim_time": 120.0019999998994,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 78.56921046567543,
+  "dy_cm": -3.5795640455048052,
+  "dist_cm": 78.65070954514951,
+  "turned_deg": -8.89320757228893,
+  "peak_tilt_deg": 12.576005791030921,
+  "final_height_cm": 18.7563950862722,
+  "climb_cm": 0.8713769620346701,
+  "unstable_pct": 11.191666666666666,
+  "goal": null,
+  "goal_status": null,
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "hill",
+  "label": "10|creep_dyn",
+  "gait": "creep_dyn",
+  "sim_time": 120.15399999989904,
+  "unmapped_servo_writes": 0,
+  "servo_clamps": 0,
+  "dx_cm": 63.40665188230275,
+  "dy_cm": -40.21297914054042,
+  "dist_cm": 75.0832018115974,
+  "turned_deg": -33.40501158718399,
+  "peak_tilt_deg": 28.15966918656845,
+  "final_height_cm": 21.40103825064402,
+  "climb_cm": 5.254583325559981,
+  "unstable_pct": 6.991260923845194,
+  "goal": null,
+  "goal_status": null,
+  "goal_time": null,
+  "goal_miss_cm": null
+ },
+ {
+  "group": "gravel",
+  "label": "4|1",
+  "terrain": "gravel",
+  "rough_cm": 4.0,
+  "seed": 1,
+  "stance": -17,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   106.7
+  ],
+  "goals_reached": 1,
+  "sim_time": 109.69999999992574,
+  "cycles": 35,
+  "gaits": {
+   "spot_rotate_left": 2,
+   "creep_turn_left": 6,
+   "creep": 21,
+   "creep_turn_right": 6
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 5.524715334017339,
+  "end_xy_cm": [
+   138.4784345253717,
+   90.60205958341008
+  ],
+  "end_miss_cm": 9.520317513998942
+ },
+ {
+  "group": "gravel",
+  "label": "4|2",
+  "terrain": "gravel",
+  "rough_cm": 4.0,
+  "seed": 2,
+  "stance": -17,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   145.1
+  ],
+  "goals_reached": 1,
+  "sim_time": 148.09999999997905,
+  "cycles": 46,
+  "gaits": {
+   "spot_rotate_left": 9,
+   "creep_turn_left": 9,
+   "creep": 16,
+   "creep_turn_right": 8,
+   "spot_rotate_right": 4
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 9.173899107794883,
+  "end_xy_cm": [
+   142.0387253217114,
+   92.87642877457529
+  ],
+  "end_miss_cm": 7.409565975216524
+ },
+ {
+  "group": "gravel",
+  "label": "4|3",
+  "terrain": "gravel",
+  "rough_cm": 4.0,
+  "seed": 3,
+  "stance": -17,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   121.3
+  ],
+  "goals_reached": 1,
+  "sim_time": 124.29999999989171,
+  "cycles": 39,
+  "gaits": {
+   "spot_rotate_left": 7,
+   "creep_turn_left": 12,
+   "creep": 18,
+   "creep_turn_right": 2
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 5.300957844915429,
+  "end_xy_cm": [
+   146.38497042644386,
+   95.48185061952863
+  ],
+  "end_miss_cm": 7.821861745826022
+ },
+ {
+  "group": "gravel",
+  "label": "6|1",
+  "terrain": "gravel",
+  "rough_cm": 6.0,
+  "seed": 1,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   105.3
+  ],
+  "goals_reached": 1,
+  "sim_time": 108.299999999929,
+  "cycles": 34,
+  "gaits": {
+   "spot_rotate_left": 5,
+   "creep_turn_left": 12,
+   "creep": 16,
+   "spot_rotate_right": 1
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 8.978032053042476,
+  "end_xy_cm": [
+   145.59466017397506,
+   94.3395138522677
+  ],
+  "end_miss_cm": 7.958726398798496
+ },
+ {
+  "group": "gravel",
+  "label": "6|2",
+  "terrain": "gravel",
+  "rough_cm": 6.0,
+  "seed": 2,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   122.7
+  ],
+  "goals_reached": 1,
+  "sim_time": 125.69999999988845,
+  "cycles": 39,
+  "gaits": {
+   "spot_rotate_left": 7,
+   "creep_turn_left": 5,
+   "creep": 18,
+   "creep_turn_right": 6,
+   "spot_rotate_right": 3
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 15.499749956309062,
+  "end_xy_cm": [
+   147.07567536999656,
+   93.67687071038594
+  ],
+  "end_miss_cm": 9.489317465168476
+ },
+ {
+  "group": "gravel",
+  "label": "6|3",
+  "terrain": "gravel",
+  "rough_cm": 6.0,
+  "seed": 3,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   111.3
+  ],
+  "goals_reached": 1,
+  "sim_time": 114.29999999991502,
+  "cycles": 36,
+  "gaits": {
+   "spot_rotate_left": 5,
+   "creep_turn_left": 13,
+   "creep": 14,
+   "creep_turn_right": 3,
+   "spot_rotate_right": 1
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 10.194700820573495,
+  "end_xy_cm": [
+   141.2442603871209,
+   91.93955068634976
+  ],
+  "end_miss_cm": 8.155919754931563
+ },
+ {
+  "group": "gravel",
+  "label": "8|1",
+  "terrain": "gravel",
+  "rough_cm": 8.0,
+  "seed": 1,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   159.3
+  ],
+  "goals_reached": 1,
+  "sim_time": 162.30000000004685,
+  "cycles": 52,
+  "gaits": {
+   "spot_rotate_left": 6,
+   "creep_turn_left": 19,
+   "creep": 26,
+   "creep_turn_right": 1
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 15.170095732307068,
+  "end_xy_cm": [
+   145.73468852120453,
+   93.18063251105512
+  ],
+  "end_miss_cm": 8.910130492002535
+ },
+ {
+  "group": "gravel",
+  "label": "8|2",
+  "terrain": "gravel",
+  "rough_cm": 8.0,
+  "seed": 2,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   511.9
+  ],
+  "goals_reached": 1,
+  "sim_time": 514.900000001648,
+  "cycles": 162,
+  "gaits": {
+   "spot_rotate_left": 64,
+   "creep_turn_left": 27,
+   "creep": 32,
+   "creep_turn_right": 12,
+   "side_left": 9,
+   "spot_rotate_right": 3,
+   "side_right": 15
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 18.381121511415532,
+  "end_xy_cm": [
+   147.92471970154645,
+   101.8984164178157
+  ],
+  "end_miss_cm": 8.148936571327017
+ },
+ {
+  "group": "gravel",
+  "label": "8|3",
+  "terrain": "gravel",
+  "rough_cm": 8.0,
+  "seed": 3,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   166.5
+  ],
+  "goals_reached": 1,
+  "sim_time": 169.50000000008123,
+  "cycles": 54,
+  "gaits": {
+   "spot_rotate_left": 5,
+   "creep_turn_left": 17,
+   "creep": 26,
+   "side_left": 3,
+   "creep_turn_right": 3
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 16.406697598058525,
+  "end_xy_cm": [
+   140.87910246295473,
+   94.51079820220161
+  ],
+  "end_miss_cm": 5.559150791022498
+ },
+ {
+  "group": "gravel",
+  "label": "10|1",
+  "terrain": "gravel",
+  "rough_cm": 10.0,
+  "seed": 1,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   136.7
+  ],
+  "goals_reached": 1,
+  "sim_time": 139.69999999993894,
+  "cycles": 45,
+  "gaits": {
+   "spot_rotate_left": 2,
+   "creep": 26,
+   "creep_turn_left": 9,
+   "creep_turn_right": 8
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 14.616188536762742,
+  "end_xy_cm": [
+   133.94088603412914,
+   99.48723108409813
+  ],
+  "end_miss_cm": 6.080772484851456
+ },
+ {
+  "group": "gravel",
+  "label": "10|2",
+  "terrain": "gravel",
+  "rough_cm": 10.0,
+  "seed": 2,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [
+   420.9
+  ],
+  "goals_reached": 1,
+  "sim_time": 423.90000000129595,
+  "cycles": 134,
+  "gaits": {
+   "spot_rotate_left": 31,
+   "creep": 27,
+   "creep_turn_left": 47,
+   "creep_turn_right": 10,
+   "side_left": 9,
+   "spot_rotate_right": 4,
+   "side_right": 6
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 19.24389591231388,
+  "end_xy_cm": [
+   136.19790857472606,
+   91.07556545808333
+  ],
+  "end_miss_cm": 9.700589214016697
+ },
+ {
+  "group": "gravel",
+  "label": "10|3",
+  "terrain": "gravel",
+  "rough_cm": 10.0,
+  "seed": 3,
+  "stance": -19,
+  "goals": [
+   [
+    1.4,
+    1.0
+   ]
+  ],
+  "goal_times": [],
+  "goals_reached": 0,
+  "sim_time": 600.6999999996191,
+  "cycles": 192,
+  "gaits": {
+   "spot_rotate_left": 14,
+   "creep": 58,
+   "creep_turn_left": 46,
+   "side_left": 32,
+   "side_right": 42
+  },
+  "servo_clamps": 0,
+  "peak_tilt_deg": 18.55963629865869,
+  "end_xy_cm": [
+   145.5536246301535,
+   37.980039130871155
+  ],
+  "end_miss_cm": 62.26811618108356
+ }
+]

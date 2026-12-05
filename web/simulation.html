@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Venom — Simulation</title>
+<title>Venom — Simulation Modelling</title>
 <meta name="description" content="MuJoCo simulation and Sim2Real model notes for the Venom quadruped.">
 <meta name="color-scheme" content="dark">
-<link rel="stylesheet" href="style.css?v=71">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "./ik.js": "./ik.js?v=71", "./constants.js": "./constants.js?v=71", "./ui.js": "./ui.js?v=71", "./rig.js": "./rig.js?v=71", "./s4.js": "./s4.js?v=71" } }</script>
+<link rel="stylesheet" href="style.css?v=93">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "./ik.js": "./ik.js?v=93", "./constants.js": "./constants.js?v=93", "./ui.js": "./ui.js?v=93", "./rig.js": "./rig.js?v=93", "./s4.js": "./s4.js?v=93" } }</script>
 </head>
 <body>
 
@@ -21,7 +21,8 @@
         <a href="ik.html">Inverse Kinematics</a>
         <a href="gait.html">Gait Generation</a>
         <a href="terrain.html">Terrain Navigation</a>
-        <a href="simulation.html" class="on" aria-current="page">Simulation</a>
+        <a href="simulation.html" class="on" aria-current="page">Simulation Modelling</a>
+        <a href="simulation-results.html">Simulation Results</a>
       </div>
     </div>
   </div>
@@ -30,14 +31,19 @@
 <header class="wrap tab-head">
   <section class="tab-hero">
     <div class="eyebrow"><span class="pill on">MuJoCo twin</span><span class="pill">12 DOF · Sim2Real</span></div>
-    <h1>Simulation</h1>
-    <p class="lede">The simulator is a second runtime for the same controller. It supplies contacts, actuator response, and IMU observations while the gait and inverse kinematics stay unchanged.</p>
+    <h1>Simulation modelling</h1>
+    <p class="lede">The simulator is a second runtime for the same controller. This page covers how the twin is built: the model boundary, matched geometry, simplified physics, and the servo and IMU models. <a href="simulation-results.html">See the results →</a></p>
+    <p class="hero-cta"><a class="play-btn" href="play.html">▶ Play with the robot</a></p>
   </section>
 </header>
 
 <nav class="sticky" aria-label="Simulation sections"><div class="wrap">
-  <a href="#modelling">1 Modelling</a>
-  <a href="#results">2 Results</a>
+  <a href="#loop">Sim2Real loop</a>
+  <a href="#fidelity">Fidelity</a>
+  <a href="#physics">Physics</a>
+  <a href="#actuator">Actuator</a>
+  <a href="#contact">Contact</a>
+  <a href="#sensor">Sensor</a>
 </div></nav>
 
 <main class="wrap tab-page">
@@ -55,7 +61,7 @@
   </section>
 
   <section id="modelling" class="sim-part">
-    <div class="part-head"><h2><span class="n">1</span>Simulation modelling</h2>
+    <div class="part-head"><h2>Simulation modelling</h2>
       <p>What the twin is made of: the same control path, a model matched to the robot, deliberately simple physics, and models of the servos and the IMU.</p></div>
   <div class="page-card page-card-wide sim-block" id="loop">
     <span class="step-tag">Sim2Real loop</span>
@@ -129,6 +135,31 @@
     </div>
   </div>
 
+  <div class="sim-block" id="contact">
+    <div class="sim-head"><span class="step-tag">Contact model</span><h2>Rubber balloon feet: grip comes from friction</h2>
+      <p>Each foot is a ball with a small rubber balloon over it, as on the robot. The sim gives it a high sliding friction, a soft squashing contact and extra resistance to twisting and rolling. Planted feet stay put unless the load really exceeds what friction can hold.</p></div>
+    <div class="sim-lab">
+      <div class="card"><canvas id="fr-cv" class="lab-cv" role="img" aria-label="A foot on a slope with its friction cone and the weight split into normal and sliding parts"></canvas></div>
+      <div class="controls">
+        <fieldset id="fr-foot"><legend>Foot</legend>
+          <label><input type="radio" name="frfoot" value="0.4"> Bare ball (μ ≈ 0.4, estimate)</label>
+          <label><input type="radio" name="frfoot" value="1.5" checked> Rubber balloon (μ = 1.5, as in the sim)</label>
+        </fieldset>
+        <label>Friction coefficient μ <output id="fr-mu-o"></output><input id="fr-mu" type="range" min="0.1" max="2" step="0.05" value="1.5" aria-label="Sliding friction coefficient"></label>
+        <label>Slope (°) <output id="fr-a-o"></output><input id="fr-a" type="range" min="0" max="60" step="1" value="10" aria-label="Slope angle in degrees"></label>
+        <div class="calc-hero">
+          <div class="calc-stat"><span>Friction needed</span><b id="fr-need">—</b><em id="fr-need2">—</em></div>
+          <div class="calc-stat"><span>Steepest slope held</span><b id="fr-max">—</b><em>arctan μ, foot alone</em></div>
+        </div>
+        <div class="calc-hero">
+          <div class="calc-stat"><span>Twist resistance</span><b>0.03</b><em>torsional, vs 0.005 on the floor</em></div>
+          <div class="calc-stat"><span>Roll resistance</span><b>0.003</b><em>rolling, vs 0.0001 on the floor</em></div>
+        </div>
+        <p class="note">Sim values from <code>venom_model.py</code>: sliding 1.5 (latex on a smooth floor, an estimate; rubber on tile is 1–2), a 1–2 cm contact patch, soft contact with a ~10 ms time constant. An elliptic friction cone with a high impratio and a no-slip pass keeps planted feet from creeping. Measure μ on the robot to confirm.</p>
+      </div>
+    </div>
+  </div>
+
   <div class="sim-block" id="sensor">
     <div class="sim-head"><span class="step-tag">Sensor model</span><h2>What the controller sees is not the truth</h2>
       <p>The simulated IMU behaves like the robot's MPU-9250: samples at 80 Hz, a short lag, noise, and a slowly wandering tilt bias. Gaits that react to the IMU are tested against this, not against perfect angles. Yaw also drifts, about 1° per √minute.</p></div>
@@ -147,79 +178,10 @@
   </div>
 
   </section>
-
-  <section id="results" class="sim-part">
-    <div class="part-head"><h2><span class="n">2</span>Simulation results</h2>
-      <p>What the unmodified controller does on ramps, stairs and gravel, and how to reproduce and test every run.</p></div>
-  <div class="sim-block" id="gaits">
-    <div class="sim-head"><span class="step-tag">Gaits</span><h2>The three gaits, on flat ground</h2>
-      <p>The unmodified controller walking the simulated twin, 10 s each. The pink line is the whole-body centre of mass.</p></div>
-    <div class="clip-grid">
-      <figure class="photo-frame"><img src="assets/img/sim_creep.gif" alt="The creep gait" loading="lazy"><figcaption class="photo-cap"><span class="photo-tag sim">Creep</span><span>one foot lifts at a time; the body never leaves its support triangle</span></figcaption></figure>
-      <figure class="photo-frame"><img src="assets/img/sim_trot.gif" alt="The trot gait" loading="lazy"><figcaption class="photo-cap"><span class="photo-tag sim">Trot</span><span>diagonal pairs swing together</span></figcaption></figure>
-      <figure class="photo-frame"><img src="assets/img/sim_turn.gif" alt="The creep turn to the left" loading="lazy"><figcaption class="photo-cap"><span class="photo-tag sim">Creep turn</span><span>left and right legs take different strides, so the body arcs</span></figcaption></figure>
-    </div>
-  </div>
-
-  <div class="sim-block" id="evidence">
-    <div class="sim-head"><span class="step-tag">Terrain evidence</span><h2>What the baseline can and cannot do</h2>
-      <p>Terrains include ramps, bumps, blocks, stairs, a hill, and a 4 × 4 m gravel field. In the ramp and stairs images, the left half is the stock behaviour and the right half is with the fix.</p></div>
-    <div class="evidence">
-      <figure class="photo-frame wide"><img src="assets/img/sim_slope.png" alt="A 15 degree ramp with and without slope levelling"><figcaption class="photo-cap"><span class="photo-tag sim">15° ramp</span><span>levelling off (left) vs on (right): each leg's stance height follows the ground</span></figcaption></figure>
-      <figure class="photo-frame wide"><img src="assets/img/sim_stairs.png" alt="4 cm stairs with the normal and the tall stance"><figcaption class="photo-cap"><span class="photo-tag sim">4 cm stairs</span><span>normal stance stalls at the first step; tall stance, 5 cm foot lift, climbs</span></figcaption></figure>
-      <figure class="photo-frame wide"><img src="assets/img/sim_gravel.jpg" alt="Autonomous walk over 8 cm gravel"><figcaption class="photo-cap"><span class="photo-tag sim">Gravel · 8 cm</span><span>IMU heading and side-step recovery from rocks</span></figcaption></figure>
-    </div>
-  </div>
-
-  <div class="sim-block" id="quantified">
-    <div class="sim-head"><span class="step-tag">Quantified results</span><h2>Numbers per scenario</h2>
-      <p>Each row is one scenario and controller setting, run headless in the twin with the unmodified robot code. Flat ground, ramps and stairs are deterministic, so one run each; gravel is five random layouts. Regenerate with <code>sim/benchmark.py</code>.</p></div>
-    <div class="results-wrap">
-      <table class="results-tbl">
-        <thead><tr><th>Scenario</th><th>Controller</th><th>Success rate</th><th>Time to goal (s)</th><th>Mean speed (cm/s)</th><th>Max body tilt (°)</th><th>Falls / stalls</th><th>Runs</th></tr></thead>
-        <tbody>
-        <tr><th scope="row">Flat ground</th><td>Creep, stock</td><td>1 / 1</td><td>42</td><td>2.4</td><td>1</td><td>0 / 0</td><td>1</td></tr>
-        <tr><th scope="row">Gravel 8 cm</th><td>IMU heading + side-step</td><td>5 / 5</td><td>222 <span class="rng">(116–512)</span></td><td>1.0</td><td>18</td><td>0 / 0</td><td>5</td></tr>
-        <tr><th scope="row">10° slope</th><td>Stock</td><td>1 / 1</td><td>39</td><td>2.1</td><td>14</td><td>0 / 0</td><td>1</td></tr>
-        <tr><th scope="row">10° slope</th><td>Slope levelling</td><td>1 / 1</td><td>36</td><td>2.3</td><td>6</td><td>0 / 0</td><td>1</td></tr>
-        <tr><th scope="row">15° ramp</th><td>Stock</td><td>1 / 1</td><td>45</td><td>1.8</td><td>19</td><td>0 / 0</td><td>1</td></tr>
-        <tr><th scope="row">15° ramp</th><td>Slope levelling</td><td>1 / 1</td><td>40</td><td>2.1</td><td>8</td><td>0 / 0</td><td>1</td></tr>
-        <tr><th scope="row">4 cm stairs</th><td>Normal stance</td><td class="bad">0 / 1</td><td>—</td><td>0.0</td><td>1</td><td class="bad">0 / 1</td><td>1</td></tr>
-        <tr><th scope="row">4 cm stairs</th><td>Tall stance, 5 cm lift</td><td>1 / 1</td><td>57</td><td>2.2</td><td>15</td><td>0 / 0</td><td>1</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="results-notes">
-      <div><b>Success</b><span>Reaches the goal inside the limit (150 s; 600 s on gravel) and never tilts past 45°. Falls / stalls: no run fell, a stall is a missed goal.</span></div>
-      <div><b>Speed</b><span>Straight-line goal distance over time to goal. A stalled run shows the distance it made good over the whole limit.</span></div>
-      <div><b>Hardware</b><span>A matching physical column will be added where a real run exists.</span></div>
-    </div>
-  </div>
-
-  <div class="sim-block" id="run">
-    <div class="sim-head"><span class="step-tag">Reproduce</span><h2>Run it, test it</h2>
-      <p>The unmodified robot code runs in MuJoCo; <code>time.sleep</code> advances the simulation.</p></div>
-    <div class="code-grid">
-      <pre class="codeblock"><code># autonomous walk to a goal over 8 cm gravel
-.venv/bin/python sim/demo.py
-
-# one gait on a 10° slope, with the viewer
-.venv/bin/mjpython sim/run_gait.py \
-  --gait creep_dyn --slope 10 --on-slope --view
-
-# keyboard driving
-.venv/bin/python sim/teleop.py --terrain gravel --rough 6 --tall</code></pre>
-      <div class="stat-col">
-        <div class="calc-stat"><span>Headless demo tests</span><b>~30 s</b><em>10 cores · no clamps, no falls</em></div>
-        <div class="calc-stat"><span>Gait-to-gait switches</span><b>100</b><em>all verified</em></div>
-        <div class="calc-stat"><span>IK vs model</span><b>full workspace</b><em>foot positions within servo travel</em></div>
-      </div>
-    </div>
-    <p class="links"><a href="https://github.com/chinmaynehate/Venom/tree/mujoco-sim/sim">Simulation source →</a><a href="https://github.com/chinmaynehate/Venom/tree/mujoco-sim/model">URDF · MJCF · GLB →</a></p>
-  </div>
-  </section>
 </main>
 
-<script type="module" src="simulation.js?v=71"></script>
+</main>
+
+<script type="module" src="simulation.js?v=93"></script>
 </body>
 </html>
