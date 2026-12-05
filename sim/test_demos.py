@@ -71,6 +71,8 @@ CASES = [
     dict(name="model", script="test_model.py", args=[], kind="plain"),
     # --- every switch between two gaits, with the sims' switching rules: no servo clamps ---
     dict(name="transitions", script="test_transitions.py", args=[], kind="plain"),
+    # --- servo-write and IMU-read traces of every gait, against the recorded ones (sim/golden/) ---
+    dict(name="golden", script="golden.py", args=[], kind="plain"),
 ]
 
 # Distances measured for the CREEP_DYN timed runs (cm); a case fails below 70 % of these.

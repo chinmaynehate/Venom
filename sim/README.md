@@ -1,8 +1,9 @@
 # Simulation
 
 Runs the unmodified robot code ([`src/Quadruped/`](../src/Quadruped)) in [MuJoCo](https://mujoco.org).
-The servo boards, I2C bus, GPIO and IMU are replaced by simulated ones (`hw_sim.py`), and
-`time.sleep` in the robot code advances the simulation.
+The robot code takes its hardware as one object (servo boards, IMU, clock: [`hardware.py`](../src/Quadruped/hardware.py));
+`hw_sim.SimHardware` is that object here: servo writes become actuator targets, the IMU is a model
+of the MPU-9250, and the clock steps the physics. Nothing is patched.
 
 <img src="demo_gravel_closeup.jpg" alt="Venom crossing gravel in the simulation, with its path traced in pink">
 
@@ -48,8 +49,9 @@ The robot gets across gravel with rocks up to 8 cm (tall stance, `--stance -19`)
 
 Every demo above, run headless (about 30 s on 10 cores): each must reach its goal with no servo
 clamps or falls, within a time budget. Also: the IK against the model over the leg's whole
-workspace, every gait's foot positions within servo travel (`test_model.py`), and all 100
-gait-to-gait switches (`test_transitions.py`).
+workspace, every gait's foot positions within servo travel (`test_model.py`), all 100
+gait-to-gait switches (`test_transitions.py`), and the exact servo-write and IMU-read trace of every gait
+against the recorded ones in `golden/` (`golden.py`; `--record` only when behaviour changes on purpose).
 
 ## The model
 

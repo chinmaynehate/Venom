@@ -55,27 +55,21 @@ def run(gait, slope, seconds, slope_start=0.35, slope_length=1.0):
                 stance[g] = None
     world._track_support = hook
 
-    with hw_sim.install(world):
+    venom, k = hw_sim.make_robot(world)
+    mode = {"creep": k.CREEP, "creep_dyn": k.CREEP_DYN, "trot": k.TROT}[gait]
+    venom.go2CreepStartPosition()
+    world.snap_to_ctrl()
+    world.advance(1.0)
+    for g in feet:
+        slide[g].clear(); stance[g] = None
+    com0 = d.subtree_com[world._trunk].copy()
+    world.t_limit = d.time + seconds
+    try:
         with contextlib.redirect_stdout(io.StringIO()):
-            import constants as k
-            from Quadruped import Quadruped
-        mode = {"creep": k.CREEP, "creep_dyn": k.CREEP_DYN, "trot": k.TROT}[gait]
-        venom = Quadruped(k.servoId)
-        venom.setParams(k.dirVector, k.FixedPoints)
-        world.bind(venom)
-        venom.go2CreepStartPosition()
-        world.snap_to_ctrl()
-        world.advance(1.0)
-        for g in feet:
-            slide[g].clear(); stance[g] = None
-        com0 = d.subtree_com[world._trunk].copy()
-        world.t_limit = d.time + seconds
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                while True:
-                    venom.walkOnce(mode)
-        except hw_sim.StopSim:
-            pass
+            while True:
+                venom.walkOnce(mode)
+    except hw_sim.StopSim:
+        pass
     com1 = d.subtree_com[world._trunk]
     return slide, other, com1 - com0
 

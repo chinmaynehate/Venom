@@ -27,26 +27,20 @@ def record(gait, seconds, every):
         if len(world.support_margins) % n_every == 0:
             samples.append(world.d.qpos.copy())
     world._track_support = hook
-    with hw_sim.install(world):
-        with contextlib.redirect_stdout(io.StringIO()):
-            import constants as k
-            from Quadruped import Quadruped
-        venom = Quadruped(k.servoId)
-        venom.setParams(k.dirVector, k.FixedPoints)
-        world.bind(venom)
-        venom.go2CreepStartPosition()
-        world.snap_to_ctrl()
-        world.advance(0.5)
-        world.t_limit = world.d.time + seconds
-        mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
-                "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
-                "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
-                "side_left": k.CREEP_SIDE_LEFT, "side_right": k.CREEP_SIDE_RIGHT}[gait]
-        try:
-            while True:
-                venom.walkOnce(mode)
-        except hw_sim.StopSim:
-            pass
+    venom, k = hw_sim.make_robot(world)
+    venom.go2CreepStartPosition()
+    world.snap_to_ctrl()
+    world.advance(0.5)
+    world.t_limit = world.d.time + seconds
+    mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
+            "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
+            "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
+            "side_left": k.CREEP_SIDE_LEFT, "side_right": k.CREEP_SIDE_RIGHT}[gait]
+    try:
+        while True:
+            venom.walkOnce(mode)
+    except hw_sim.StopSim:
+        pass
     return world.m, samples
 
 

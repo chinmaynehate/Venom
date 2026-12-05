@@ -8,17 +8,21 @@ from constants import *
 import constants
 import pwmServo as servo
 import kinematics as ik
-import time
 import math
 from helpers import *
 import JGpio as gpio
-import IMU as imu
+from hardware import RealHardware
+from runner import drive
 
 
 class Quadruped:
-    def __init__(self,servoIndexes=None):
+    def __init__(self,servoIndexes=None,hw=None):
+        # hw: servo boards, IMU and clock (hardware.py); the robot's own by default
+        self.hw = hw if hw is not None else RealHardware()
         servo.init()                                #Open Port and Set Baud Rate
         self.Legs = [Leg(),Leg(),Leg(),Leg()]
+        for leg in self.Legs:
+            leg.hw = self.hw
         lv = SlopeLevel()
         for n in (A,B,C,D):             # foot position, for the touch-down feedback (StepInY_feedback)
             self.Legs[n].footX, self.Legs[n].footY = lv.FOOT_X[n], lv.FOOT_Y[n]
@@ -47,11 +51,10 @@ class Quadruped:
         for i in range(0,4):
                 self.Legs[i].setParams(dirParams[i*3:i*3+3],fixedPtsParams[i*3:i*3+3])
         
-        constants.initHardware()        # open the servo boards on first use
-        self.Legs[A].setKit(constants.kit2)
-        self.Legs[B].setKit(constants.kit2)
-        self.Legs[C].setKit(constants.kit1)
-        self.Legs[D].setKit(constants.kit1)
+        self.Legs[A].setKit(self.hw.kit2)       # the boards open on first use
+        self.Legs[B].setKit(self.hw.kit2)
+        self.Legs[C].setKit(self.hw.kit1)
+        self.Legs[D].setKit(self.hw.kit1)
 
 
 
@@ -128,10 +131,10 @@ class Quadruped:
             left_Y_MAX,left_Y_MIN = left_Y_MIN,left_Y_MAX
 
         # Step 1 - Step Leg B And D Forward and PushBack Leg A and C Back
-        self.trotHalf(swing=[(B,right_Y_MIN,right_Y_MAX),(D,-left_Y_MAX,-left_Y_MIN)],
+        yield from self.trotHalf(swing=[(B,right_Y_MIN,right_Y_MAX),(D,-left_Y_MAX,-left_Y_MIN)],
                       push=[(A,left_Y_MIN),(C,-right_Y_MAX)])
         # Step 2 - Step Leg A And C Forward and PushBack Leg B and D Back
-        self.trotHalf(swing=[(A,left_Y_MIN,left_Y_MAX),(C,-right_Y_MAX,-right_Y_MIN)],
+        yield from self.trotHalf(swing=[(A,left_Y_MIN,left_Y_MAX),(C,-right_Y_MAX,-right_Y_MIN)],
                       push=[(B,right_Y_MIN),(D,-left_Y_MAX)])
 
     def trotHalf(self,swing,push):
@@ -140,32 +143,32 @@ class Quadruped:
         t = self.trot
         for n,from_y,to_y in swing:         # Pickup the Leg
             self.Legs[n].setLegPos(t.DEFAULT_X,from_y,t.Z_STEP_UP_HEIGHT)
-        time.sleep(t.trotDelay)
+        yield t.trotDelay
         for n,from_y,to_y in swing:         # Rotate Top
             self.Legs[n].setLegPos(t.DEFAULT_X,to_y,t.Z_STEP_UP_HEIGHT)
         for n,y in push:                    # Push the other pair back
             self.Legs[n].setLegPos(t.DEFAULT_X,y,t.DEFAULT_Z)
-        time.sleep(t.trotDelay)
+        yield t.trotDelay
         for n,from_y,to_y in swing:         # Drop Down the Leg
             self.Legs[n].setLegPos(t.DEFAULT_X,to_y,t.DEFAULT_Z)
-        time.sleep(t.trotDelay)
+        yield t.trotDelay
 
     def creepSequence(self,swing,shift):
         # The creep's leg order and pauses, shared by Creep, Creep_w_bump and CreepTurn:
         # step leg A forward, shift the body, step C and D, shift again, step B.
         # swing(n) steps leg n forward (and records its new y); shift() moves the body forward.
-        swing(A)
-        time.sleep(0.1)
+        yield from swing(A)
+        yield 0.1
         shift()
-        time.sleep(0.1)
-        swing(C)
-        time.sleep(0.1)
-        swing(D)
-        time.sleep(0.1)
+        yield 0.1
+        yield from swing(C)
+        yield 0.1
+        yield from swing(D)
+        yield 0.1
         shift()
-        time.sleep(0.1)     # let the body shift over A,C,D before B lifts (else it tips toward B)
-        swing(B)
-        time.sleep(0.1)
+        yield 0.1       # let the body shift over A,C,D before B lifts (else it tips toward B)
+        yield from swing(B)
+        yield 0.1
 
     def setCreepY(self,n,y):
         setattr(self.creep, ("currentYa","currentYb","currentYc","currentYd")[n], y)
@@ -181,17 +184,17 @@ class Quadruped:
                   B:(-right_Y_MAX,-right_Y_MIN), C:(-right_Y_MAX,-right_Y_MIN)}
         def swing(n):
             if feedback:
-                self.Legs[n].StepInY_feedback(*stride[n])
+                yield from self.Legs[n].StepInY_feedback(*stride[n])
             else:
-                self.Legs[n].StepInY(*stride[n])
+                yield from self.Legs[n].StepInY(*stride[n])
             self.setCreepY(n,stride[n][1])
             if feedback:
                 self.holdBodyHeight()
-        self.creepSequence(swing, lambda: self.stanceBackward(self.creep.totalShiftSize,diffFactor))
+        yield from self.creepSequence(swing, lambda: self.stanceBackward(self.creep.totalShiftSize,diffFactor))
 
     def Creep_w_bump(self,diffFactor=None):
         # CREEP_DYN: the creep with touch-down feedback on every foot
-        self.Creep(diffFactor,feedback=True)
+        yield from self.Creep(diffFactor,feedback=True)
 
     def holdBodyHeight(self):
         # CREEP_DYN: each leg's stance height comes from its own touch-down, so on its own the
@@ -235,7 +238,7 @@ class Quadruped:
             self.spotRotateOrder = cycle[k:]+cycle[:k]
             self.spotRotateDirection = direction
         sign = {n:self.spotRotateLegY(n,1,direction) for n in (A,B,C,D)}
-        self.quarterPushCycle(self.spotRotateOrder, sign, self.spotRotateTheta, self.spotRotate.Y_MIN, self.spotRotate.Y_MAX)
+        yield from self.quarterPushCycle(self.spotRotateOrder, sign, self.spotRotateTheta, self.spotRotate.Y_MIN, self.spotRotate.Y_MAX)
 
     def CreepTurn(self,diffFactor):
         # Creep forward while turning: diffFactor in (0, 1] turns right, [-1, 0) turns left
@@ -266,9 +269,9 @@ class Quadruped:
             self.Legs[D].setLegPos(self.creep.DEFAULT_X,self.creep.currentYd,self.Legs[D].z)
 
         def swing(n):
-            self.Legs[n].StepInY(self.getCreepY(n),rng(n)[1])
+            yield from self.Legs[n].StepInY(self.getCreepY(n),rng(n)[1])
             self.setCreepY(n,rng(n)[1])
-        self.creepSequence(swing, shiftAll)
+        yield from self.creepSequence(swing, shiftAll)
 
     def CreepSide(self,direction=1):
         # Sideways creep (crab walk): direction +1 = left, -1 = right; the heading does not change.
@@ -284,7 +287,7 @@ class Quadruped:
         y = {A:self.creep.currentYa, B:self.creep.currentYb, C:self.creep.currentYc, D:self.creep.currentYd}
         p = {n:sign[n]*y[n] for n in (A,B,C,D)}          # progress along the walk; the push lowers it
         k = cycle.index(min(cycle, key=lambda n:p[n]))
-        self.quarterPushCycle(cycle[k:]+cycle[:k], sign, p, self.creepSide.Y_MIN, self.creepSide.Y_MAX)
+        yield from self.quarterPushCycle(cycle[k:]+cycle[:k], sign, p, self.creepSide.Y_MIN, self.creepSide.Y_MAX)
         self.spotRotateDirection = None
 
     def quarterPushCycle(self,order,sign,p,Y_MIN,Y_MAX):
@@ -294,14 +297,14 @@ class Quadruped:
         quarter = (Y_MAX-Y_MIN)/4
         for n in order:
             # Step the leg to the front of its range
-            self.Legs[n].StepInY(sign[n]*p[n], sign[n]*Y_MAX)
+            yield from self.Legs[n].StepInY(sign[n]*p[n], sign[n]*Y_MAX)
             p[n] = Y_MAX
-            time.sleep(0.1)
+            yield 0.1
             # All four feet push back a quarter stride: the body moves
             for m in (A,B,C,D):
                 p[m] -= quarter
                 self.Legs[m].setLegPos(self.creep.DEFAULT_X, sign[m]*p[m], self.Legs[m].z)
-            time.sleep(0.1)
+            yield 0.1
         # Keep the creep's record of the feet current (the other gaits start from it)
         for n in (A,B,C,D):
             self.setCreepY(n,sign[n]*p[n])
@@ -315,7 +318,7 @@ class Quadruped:
         # at Z_TOP and the others lengthen, down to Z_BOTTOM; past that the body is levelled as
         # far as the legs reach.  The step lift stays STEP_HEIGHT above each leg's own stance.
         lv = self.slopeLevel
-        _, pitch, roll = imu.read()
+        _, pitch, roll = self.hw.imu_read()
         clamp = lambda v: max(-lv.MAX_ANGLE, min(lv.MAX_ANGLE, v))
         self.levelPitch = clamp(self.levelPitch + lv.GAIN*lv.PITCH_SIGN*pitch)
         self.levelRoll = clamp(self.levelRoll + lv.GAIN*lv.ROLL_SIGN*roll)
@@ -335,7 +338,7 @@ class Quadruped:
             self.Legs[n].z = z
             self.Legs[n].Z_STEP_UP_HEIGHT = z + lv.STEP_HEIGHT
             self.Legs[n].setLegPos(self.creep.DEFAULT_X, y[n], z)
-        time.sleep(0.3)
+        yield 0.3
 
     def walk(self,Mode,diffFactor=None):
         self.go2CreepStartPosition()
@@ -345,9 +348,17 @@ class Quadruped:
                 quit()
 
     def walkOnce(self,Mode,command=None,diffFactor=None):
-        # One gait cycle of Mode.  Returns False if Mode is not a gait.
+        # One gait cycle of Mode, run to the end (blocking).  Returns False if Mode is not a gait.
+        return drive(self.cycle(Mode,diffFactor=diffFactor), self.hw.sleep)
+
+    def cycle(self,Mode,diffFactor=None):
+        # One gait cycle of Mode as a generator: it moves the servos and yields the seconds to
+        # wait after each move (runner.drive() or a sim's own stepper does the waiting).  The
+        # gaits (Creep, Trot, SpotRotate, ...) and Leg.StepInY* are all generators like this:
+        # iterate them, or `yield from` them; calling one alone does nothing.
+        # Returns False if Mode is not a gait.
         if self.slopeLevelling and Mode not in (TROT, TROT_BACK, CREEP_DYN):
-            self.levelBody()
+            yield from self.levelBody()
         turn = self.creep.TURN_FACTOR if diffFactor is None else abs(diffFactor)
         gaits = {
             CREEP:             lambda: self.Creep(diffFactor),
@@ -364,7 +375,7 @@ class Quadruped:
         if Mode not in gaits:
             print("Walking Mode is Not Specified")
             return False
-        gaits[Mode]()
+        yield from gaits[Mode]()
         return True
 
 
@@ -378,6 +389,7 @@ class Leg:
         self.Z_STEP_UP_HEIGHT = -14     # was -13: 3 cm creep lift (tuned in sim/)
         self.STEP_UP_DELAY = 0.2        # was 0.25
 
+        self.hw = None                  # set by Quadruped: the IMU and the clock
         self.BUMP_STATUS=False
         self.bumpPin=None
 
@@ -428,32 +440,32 @@ class Leg:
         # input("Press Any Key:Leg Pickup")
         # Pickup the Leg
         self.setLegPos(self.x,from_y,self.Z_STEP_UP_HEIGHT)
-        time.sleep(self.STEP_UP_DELAY)
+        yield self.STEP_UP_DELAY
 
 
         # input("Press Any Key:Leg Rotate")
         # Rotate Top
         self.setLegPos(self.x,to_y,self.Z_STEP_UP_HEIGHT)
-        time.sleep(self.STEP_UP_DELAY)
+        yield self.STEP_UP_DELAY
         self.y = to_y 
         
         # input("Press Any Key:Leg Drop")
         # Drop Down the Leg
         self.setLegPos(self.x,to_y,self.z)
-        time.sleep(self.STEP_UP_DELAY)
+        yield self.STEP_UP_DELAY
 
     def StepInY_feedback(self,from_y,to_y):
 
         # input("Press Any Key:Leg Pickup")
         # Pickup the Leg
         self.setLegPos(self.x,from_y,self.Z_STEP_UP_HEIGHT)
-        time.sleep(self.STEP_UP_DELAY)
+        yield self.STEP_UP_DELAY
 
 
         # input("Press Any Key:Leg Rotate")
         # Rotate Top
         self.setLegPos(self.x,to_y,self.Z_STEP_UP_HEIGHT)
-        time.sleep(self.STEP_UP_DELAY)
+        yield self.STEP_UP_DELAY
         self.y = to_y 
         
         # Touch-down search (CREEP_DYN).  The foot is lowered from the lift height in small
@@ -467,29 +479,29 @@ class Leg:
         # below where the touch-down started, so it carries its share of the weight (the old
         # loop raised it until the 3-legged tilt came back, which left it just touching).
         lv = SlopeLevel()
-        time.sleep(touchDownSettle)     # let the body settle on the other 3 legs first
+        yield touchDownSettle           # let the body settle on the other 3 legs first
         def meanPR(n,spacing):
             # mean IMU pitch / roll over n readings, spacing s apart (the IMU updates at ~80 Hz)
             p = r = 0.0
             for i in range(n):
                 if i:
-                    time.sleep(spacing)
-                _, pi, ri = imu.read()
+                    yield spacing
+                _, pi, ri = self.hw.imu_read()
                 p += pi
                 r += ri
             return p/n, r/n
-        p0, r0 = meanPR(touchDownBaselineReads,0.0125)  # reference: averaged, as one reading is noisy
+        p0, r0 = yield from meanPR(touchDownBaselineReads,0.0125)  # reference: averaged, as one reading is noisy
         def cornerRise():
             # rise (cm) of this leg's corner since the reference, averaged over the readings taken
             # during one dropDownDelay
-            p, r = meanPR(touchDownReads,dropDownDelay/touchDownReads)
+            p, r = yield from meanPR(touchDownReads,dropDownDelay/touchDownReads)
             dp = math.radians(lv.PITCH_SIGN*(p - p0))
             dr = math.radians(lv.ROLL_SIGN*(r - r0))
             return -self.footX*dp + self.footY*dr
         currentZ = self.Z_STEP_UP_HEIGHT
         touchZ = None
         confirm = 0
-        rise = cornerRise()
+        rise = yield from cornerRise()
         while True:
             print("Corner rise:",rise," , currentZ:",currentZ)
             if rise <= touchDownStart:
@@ -506,7 +518,7 @@ class Leg:
                 break
             currentZ -= dropDownIncrements
             self.setLegPos(self.x,to_y,currentZ)
-            rise = cornerRise()             # takes dropDownDelay
+            rise = yield from cornerRise()  # takes dropDownDelay
         if touchZ is not None:
             currentZ = max(currentZ, touchZ - touchDownPreload)
 
@@ -516,10 +528,11 @@ class Leg:
         # Drop Down the Leg
         self.setLegPos(self.x,to_y,self.z)
         # input("DropDown Complete")
-        time.sleep(self.STEP_UP_DELAY)
+        yield self.STEP_UP_DELAY
 
 if __name__=="__main__":
-    imu.start()
+    import IMU
+    IMU.start()
     venom = Quadruped(servoId)
     venom.setParams(dirVector,FixedPoints)
     venom.go2CreepStartPosition()

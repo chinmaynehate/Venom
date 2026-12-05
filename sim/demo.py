@@ -82,99 +82,92 @@ def main():
             for k_, v_ in kw.items():
                 setattr(win, k_, v_)
 
-    with hw_sim.install(world):
-        with contextlib.redirect_stdout(io.StringIO()):
-            import constants as k
-            from Quadruped import Quadruped
-            import IMU
-        MODES = mode_ids(k)
-        venom = Quadruped(k.servoId)
-        venom.setParams(k.dirVector, k.FixedPoints)
-        world.bind(venom)
-        stance = a.stance if a.stance else (-19 if terrain and a.rough >= 6 else venom.creep.DEFAULT_Z)
-        start_z = hw_sim.vm.START_Z + (venom.creep.DEFAULT_Z - stance) / 100
-        venom.creep.DEFAULT_Z = stance
-        venom.go2CreepStartPosition()
-        world.snap_to_ctrl(start_z)
+    venom, k = hw_sim.make_robot(world)
+    MODES = mode_ids(k)
+    stance = a.stance if a.stance else (-19 if terrain and a.rough >= 6 else venom.creep.DEFAULT_Z)
+    start_z = hw_sim.vm.START_Z + (venom.creep.DEFAULT_Z - stance) / 100
+    venom.creep.DEFAULT_Z = stance
+    venom.go2CreepStartPosition()
+    world.snap_to_ctrl(start_z)
 
-        stride = 2 * venom.creep.totalShiftSize / 100            # m per creep cycle (nominal)
-        turn_stride = stride * (1 - venom.creep.TURN_FACTOR / 2)  # CreepTurn: mean of both sides
-        state = {"family": "creep", "odo": [0.0, 0.0]}
-        log = []
-        robot_out = io.StringIO()
+    stride = 2 * venom.creep.totalShiftSize / 100            # m per creep cycle (nominal)
+    turn_stride = stride * (1 - venom.creep.TURN_FACTOR / 2)  # CreepTurn: mean of both sides
+    state = {"family": "creep", "odo": [0.0, 0.0]}
+    log = []
+    robot_out = io.StringIO()
 
-        def heading():
-            return IMU.read()[0]                                  # yaw, deg, + = left
+    def heading():
+        return venom.hw.imu_read()[0]                                # yaw, deg, + = left
 
-        def position():
-            if a.odometry:
-                return tuple(state["odo"])
-            return tuple(world.trunk_pose()[0][:2])
+    def position():
+        if a.odometry:
+            return tuple(state["odo"])
+        return tuple(world.trunk_pose()[0][:2])
 
-        def step(gait, dist=0.0):
-            if needs_creep_stance(state["family"], FAMILY[gait]):
-                venom.go2CreepStartPosition(); world.advance(0.4)
-            state["family"] = FAMILY[gait]
-            show(gait=gait.replace("_", " "))
-            log.append((round(world.d.time, 1), gait))
-            h0 = heading()
-            venom.walkOnce(MODES[gait])
-            if dist:                                              # dead reckoning along the mean heading
-                h = math.radians(h0 + wrap(heading() - h0) / 2)
-                state["odo"][0] += dist * math.cos(h); state["odo"][1] += dist * math.sin(h)
+    def step(gait, dist=0.0):
+        if needs_creep_stance(state["family"], FAMILY[gait]):
+            venom.go2CreepStartPosition(); world.advance(0.4)
+        state["family"] = FAMILY[gait]
+        show(gait=gait.replace("_", " "))
+        log.append((round(world.d.time, 1), gait))
+        h0 = heading()
+        venom.walkOnce(MODES[gait])
+        if dist:                                              # dead reckoning along the mean heading
+            h = math.radians(h0 + wrap(heading() - h0) / 2)
+            state["odo"][0] += dist * math.cos(h); state["odo"][1] += dist * math.sin(h)
 
-        def go_to(gx, gy, task):
-            trace, side = [], 0                                   # positions after each walking cycle
-            while True:
-                x, y = position()
-                trace.append((x, y))
-                if not a.odometry and len(trace) > STALL_CYCLES and \
-                        math.dist(trace[-1], trace[-1 - STALL_CYCLES]) < STALL_DIST:
-                    side += 1                                     # stalled: step sideways, alternate sides
-                    gait = "side_left" if side % 2 else "side_right"
-                    show(task=f"{task}: stuck, stepping {gait[5:]}")
-                    for _ in range(SIDESTEP * (1 + side // 2)):
-                        step(gait)
-                    trace = []
-                    continue
-                dist = math.hypot(gx - x, gy - y)
-                if dist < a.reach:
-                    return
-                err = wrap(math.degrees(math.atan2(gy - y, gx - x)) - heading())
-                show(task=f"{task}: {dist*100:.0f} cm to go",
-                     target=f"goal ({gx:+.2f}, {gy:+.2f}) m, bearing off by {err:+.0f} deg")
-                if abs(err) > SPOT_TURN:
-                    while abs(err) > CORNER_DONE:
-                        step("spot_rotate_left" if err > 0 else "spot_rotate_right")
-                        x, y = position()
-                        err = wrap(math.degrees(math.atan2(gy - y, gx - x)) - heading())
-                elif err > ON_COURSE:
-                    step("creep_turn_left", turn_stride)
-                elif err < -ON_COURSE:
-                    step("creep_turn_right", turn_stride)
-                else:
-                    step("creep", stride)
+    def go_to(gx, gy, task):
+        trace, side = [], 0                                   # positions after each walking cycle
+        while True:
+            x, y = position()
+            trace.append((x, y))
+            if not a.odometry and len(trace) > STALL_CYCLES and \
+                    math.dist(trace[-1], trace[-1 - STALL_CYCLES]) < STALL_DIST:
+                side += 1                                     # stalled: step sideways, alternate sides
+                gait = "side_left" if side % 2 else "side_right"
+                show(task=f"{task}: stuck, stepping {gait[5:]}")
+                for _ in range(SIDESTEP * (1 + side // 2)):
+                    step(gait)
+                trace = []
+                continue
+            dist = math.hypot(gx - x, gy - y)
+            if dist < a.reach:
+                return
+            err = wrap(math.degrees(math.atan2(gy - y, gx - x)) - heading())
+            show(task=f"{task}: {dist*100:.0f} cm to go",
+                 target=f"goal ({gx:+.2f}, {gy:+.2f}) m, bearing off by {err:+.0f} deg")
+            if abs(err) > SPOT_TURN:
+                while abs(err) > CORNER_DONE:
+                    step("spot_rotate_left" if err > 0 else "spot_rotate_right")
+                    x, y = position()
+                    err = wrap(math.degrees(math.atan2(gy - y, gx - x)) - heading())
+            elif err > ON_COURSE:
+                step("creep_turn_left", turn_stride)
+            elif err < -ON_COURSE:
+                step("creep_turn_right", turn_stride)
+            else:
+                step("creep", stride)
 
-        goals = [tuple(float(v) for v in g.split(",")) for g in (a.goal or ["1.4,1.0"])]
-        reached = []
-        try:
-            with contextlib.redirect_stdout(robot_out):
-                world.advance(0.5)
-                world.reset_trail()
-                p0 = world.trunk_pose()[0]
-                world.t_limit = world.d.time + a.max_seconds
-                for i, (gx, gy) in enumerate(goals):
-                    world.goal = (p0[0] + gx, p0[1] + gy, 0.0, a.reach)
-                    go_to(p0[0] + gx, p0[1] + gy, f"goal {i + 1}/{len(goals)}")
-                    reached.append(round(world.d.time, 1))
-                show(task="goal reached", gait="standing", target="")
-                world.t_limit = None
-                world.advance(3.0)
-                if win is not None:                                # stay open until closed
-                    while True:
-                        world.advance(0.1)
-        except hw_sim.StopSim:
-            pass
+    goals = [tuple(float(v) for v in g.split(",")) for g in (a.goal or ["1.4,1.0"])]
+    reached = []
+    try:
+        with contextlib.redirect_stdout(robot_out):
+            world.advance(0.5)
+            world.reset_trail()
+            p0 = world.trunk_pose()[0]
+            world.t_limit = world.d.time + a.max_seconds
+            for i, (gx, gy) in enumerate(goals):
+                world.goal = (p0[0] + gx, p0[1] + gy, 0.0, a.reach)
+                go_to(p0[0] + gx, p0[1] + gy, f"goal {i + 1}/{len(goals)}")
+                reached.append(round(world.d.time, 1))
+            show(task="goal reached", gait="standing", target="")
+            world.t_limit = None
+            world.advance(3.0)
+            if win is not None:                                # stay open until closed
+                while True:
+                    world.advance(0.1)
+    except hw_sim.StopSim:
+        pass
     p, yaw, roll, pitch = world.trunk_pose()
     clamps = robot_out.getvalue().count("Angle Limit")
     counts = {}

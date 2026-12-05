@@ -54,17 +54,12 @@ def standing_pose():
     itself, settled on the floor."""
     import hw_sim
     world = hw_sim.SimWorld(imu="ideal")
-    with hw_sim.install(world), contextlib.redirect_stdout(io.StringIO()):
-        import constants as k
-        from Quadruped import Quadruped
-        q = Quadruped(k.servoId)
-        q.setParams(k.dirVector, k.FixedPoints)
-        world.bind(q)
-        c = q.creep
-        for leg, y in zip(q.Legs, (c.Y_MEAN, -c.Y_MEAN, -c.Y_MEAN, c.Y_MEAN)):      # A B C D
-            leg.setLegPos(c.DEFAULT_X, y, c.DEFAULT_Z)
-        world.snap_to_ctrl()
-        world.advance(1.5)
+    q, k = hw_sim.make_robot(world)
+    c = q.creep
+    for leg, y in zip(q.Legs, (c.Y_MEAN, -c.Y_MEAN, -c.Y_MEAN, c.Y_MEAN)):      # A B C D
+        leg.setLegPos(c.DEFAULT_X, y, c.DEFAULT_Z)
+    world.snap_to_ctrl()
+    world.advance(1.5)
     qpos = world.d.qpos.copy()
     qpos[3:7] = [1, 0, 0, 0]                 # level, facing +x
     return qpos, world.cmd.copy()

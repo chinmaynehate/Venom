@@ -13,22 +13,16 @@ FAMILY = {**FAMILY, "creep_dyn": "creep"}
 
 def clamps_for(first, then):
     world = hw_sim.SimWorld(imu="ideal")
-    with hw_sim.install(world):
-        with contextlib.redirect_stdout(io.StringIO()):
-            import constants as k
-            from Quadruped import Quadruped
-        modes = {**mode_ids(k), "creep_dyn": k.CREEP_DYN}
-        venom = Quadruped(k.servoId)
-        venom.setParams(k.dirVector, k.FixedPoints)
-        world.bind(venom)
-        venom.go2CreepStartPosition(); world.snap_to_ctrl(); world.advance(0.3)
-        out, family = io.StringIO(), "creep"
-        with contextlib.redirect_stdout(out):
-            for g in (first, first, then, then):
-                if needs_creep_stance(family, FAMILY[g]):
-                    venom.go2CreepStartPosition(); world.advance(0.4)
-                family = FAMILY[g]
-                venom.walkOnce(modes[g])
+    venom, k = hw_sim.make_robot(world)
+    modes = {**mode_ids(k), "creep_dyn": k.CREEP_DYN}
+    venom.go2CreepStartPosition(); world.snap_to_ctrl(); world.advance(0.3)
+    out, family = io.StringIO(), "creep"
+    with contextlib.redirect_stdout(out):
+        for g in (first, first, then, then):
+            if needs_creep_stance(family, FAMILY[g]):
+                venom.go2CreepStartPosition(); world.advance(0.4)
+            family = FAMILY[g]
+            venom.walkOnce(modes[g])
     return [l for l in out.getvalue().splitlines() if "Angle Limit" in l]
 
 

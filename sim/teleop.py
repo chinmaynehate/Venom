@@ -168,73 +168,67 @@ def main():
         if win is not None:
             win.status = text
 
-    with hw_sim.install(world):
-        with contextlib.redirect_stdout(io.StringIO()):
-            import constants as k
-            from Quadruped import Quadruped
-        MODES = mode_ids(k)
-        venom = Quadruped(k.servoId)
-        venom.setParams(k.dirVector, k.FixedPoints)
-        world.bind(venom)
-        venom.slopeLevelling = a.level
-        NORMAL_Z, TALL_Z = venom.creep.DEFAULT_Z, -19
-        LIFT_Z = [leg.Z_STEP_UP_HEIGHT for leg in venom.Legs]
-        if a.tall:
-            venom.creep.DEFAULT_Z = TALL_Z
+    venom, k = hw_sim.make_robot(world)
+    MODES = mode_ids(k)
+    venom.slopeLevelling = a.level
+    NORMAL_Z, TALL_Z = venom.creep.DEFAULT_Z, -19
+    LIFT_Z = [leg.Z_STEP_UP_HEIGHT for leg in venom.Legs]
+    if a.tall:
+        venom.creep.DEFAULT_Z = TALL_Z
 
-        def reset():
-            mujoco.mj_resetData(world.m, world.d)
-            venom.levelPitch = venom.levelRoll = 0.0
-            venom.go2CreepStartPosition()
-            world.snap_to_ctrl(start_z + (NORMAL_Z - venom.creep.DEFAULT_Z) / 100, pitch)
-            world.reset_trail()
+    def reset():
+        mujoco.mj_resetData(world.m, world.d)
+        venom.levelPitch = venom.levelRoll = 0.0
+        venom.go2CreepStartPosition()
+        world.snap_to_ctrl(start_z + (NORMAL_Z - venom.creep.DEFAULT_Z) / 100, pitch)
+        world.reset_trail()
 
-        reset()
-        robot_out = io.StringIO()
-        log = []                                     # (sim time, gait) per cycle
-        try:
-            with contextlib.redirect_stdout(robot_out):
-                world.advance(0.5)
-                if a.script:
-                    ui.start()
-                family = "creep"
-                while True:
-                    if ui.events:
-                        if "reset" in ui.events:
-                            reset(); family = "creep"
-                        if ui.events.count("level") % 2:
-                            venom.slopeLevelling = not venom.slopeLevelling
-                            if not venom.slopeLevelling:
-                                venom.levelPitch = venom.levelRoll = 0.0
-                                for leg, z in zip(venom.Legs, LIFT_Z):    # levelBody moved the lift heights
-                                    leg.Z_STEP_UP_HEIGHT = z
-                                venom.go2CreepStartPosition(); world.advance(0.3)
-                        if ui.events.count("stance") % 2:
-                            venom.creep.DEFAULT_Z = NORMAL_Z if venom.creep.DEFAULT_Z == TALL_Z else TALL_Z
-                            status("changing stance")
-                            venom.go2CreepStartPosition(); world.advance(0.5); family = "creep"
-                        ui.events.clear()
-                    if win is not None:
-                        tall = venom.creep.DEFAULT_Z == TALL_Z
-                        win.stance_text = (f"{'tall' if tall else 'normal'} (z {venom.creep.DEFAULT_Z:g} cm, "
-                                           f"{LIFT_Z[0] - venom.creep.DEFAULT_Z:g} cm lift)")
-                        win.level_text = (f"on  (body {venom.levelPitch:+.0f} pitch, {venom.levelRoll:+.0f} roll)"
-                                          if venom.slopeLevelling else "off")
-                    gait = choose(ui.keys_for_next_cycle())
-                    if gait is None:
-                        status("standing")
-                        world.advance(0.05)
-                        continue
-                    if needs_creep_stance(family, FAMILY[gait]):
-                        status("back to creep stance")
-                        venom.go2CreepStartPosition()
-                        world.advance(0.4)
-                    family = FAMILY[gait]
-                    status(gait.replace("_", " "))
-                    log.append((round(world.d.time, 2), gait))
-                    venom.walkOnce(MODES[gait])
-        except hw_sim.StopSim:
-            pass
+    reset()
+    robot_out = io.StringIO()
+    log = []                                     # (sim time, gait) per cycle
+    try:
+        with contextlib.redirect_stdout(robot_out):
+            world.advance(0.5)
+            if a.script:
+                ui.start()
+            family = "creep"
+            while True:
+                if ui.events:
+                    if "reset" in ui.events:
+                        reset(); family = "creep"
+                    if ui.events.count("level") % 2:
+                        venom.slopeLevelling = not venom.slopeLevelling
+                        if not venom.slopeLevelling:
+                            venom.levelPitch = venom.levelRoll = 0.0
+                            for leg, z in zip(venom.Legs, LIFT_Z):    # levelBody moved the lift heights
+                                leg.Z_STEP_UP_HEIGHT = z
+                            venom.go2CreepStartPosition(); world.advance(0.3)
+                    if ui.events.count("stance") % 2:
+                        venom.creep.DEFAULT_Z = NORMAL_Z if venom.creep.DEFAULT_Z == TALL_Z else TALL_Z
+                        status("changing stance")
+                        venom.go2CreepStartPosition(); world.advance(0.5); family = "creep"
+                    ui.events.clear()
+                if win is not None:
+                    tall = venom.creep.DEFAULT_Z == TALL_Z
+                    win.stance_text = (f"{'tall' if tall else 'normal'} (z {venom.creep.DEFAULT_Z:g} cm, "
+                                       f"{LIFT_Z[0] - venom.creep.DEFAULT_Z:g} cm lift)")
+                    win.level_text = (f"on  (body {venom.levelPitch:+.0f} pitch, {venom.levelRoll:+.0f} roll)"
+                                      if venom.slopeLevelling else "off")
+                gait = choose(ui.keys_for_next_cycle())
+                if gait is None:
+                    status("standing")
+                    world.advance(0.05)
+                    continue
+                if needs_creep_stance(family, FAMILY[gait]):
+                    status("back to creep stance")
+                    venom.go2CreepStartPosition()
+                    world.advance(0.4)
+                family = FAMILY[gait]
+                status(gait.replace("_", " "))
+                log.append((round(world.d.time, 2), gait))
+                venom.walkOnce(MODES[gait])
+    except hw_sim.StopSim:
+        pass
     if win is not None:
         if a.shot:
             win.save_png(a.shot)

@@ -1,27 +1,27 @@
-"""Hardware shim: run the *unmodified* Quadruped.py against MuJoCo.
+"""Run the *unmodified* gait code (src/Quadruped/Quadruped.py) against MuJoCo.
 
-Seams replaced (nothing under src/ is edited):
-  * board / busio / adafruit_servokit  -> FakeServoKit; `kit.servo[ch].angle = deg` drives a MuJoCo actuator
-  * RPi.GPIO / RTIMU                   -> inert stubs (bump switches read "not pressed")
-  * IMU.read()                         -> the trunk's (yaw, pitch, roll) in degrees from the sim
-  * input()                            -> returns at once (CREEP_DYN pauses for Enter after each
-                                          step, a bench-debugging prompt)
-  * time.sleep(dt)                     -> advances the physics by dt seconds (and records video frames)
+Quadruped takes its hardware as one object (src/Quadruped/hardware.py); SimHardware is that
+object here, and nothing is patched:
+  * hw.kit1 / hw.kit2   -> FakeServoKit: `kit.servo[ch].angle = deg` drives a MuJoCo actuator
+  * hw.imu_read()       -> the trunk's (yaw, pitch, roll) in degrees from the IMU model
+  * hw.sleep(dt)        -> advances the physics by dt seconds (and records video frames)
+The gaits are generators that yield the time each move takes; Quadruped.walkOnce() drives one
+to the end through hw.sleep, and make_robot(world) builds the whole thing.
 
 Servo -> joint mapping inverts pwmServo.writeAngle (raw = ik*dir + fixed):
     ik_angle = (raw - fixed) * dir ;  knee joint = ik_angle - 90   (getInverse adds +90 for the knee servo)
 The dir / fixed values are read from the Leg objects that Quadruped.setParams configured.
 """
-import os, sys, types, io, time as _time, math, contextlib
+import os, sys, io, time as _time, math, contextlib
 import numpy as np
 import mujoco
-import hw_stub, venom_model as vm, servo_spec as sv
+import venom_model as vm, servo_spec as sv
 
-_REAL_SLEEP, _CLOCK = _time.sleep, _time.perf_counter     # before install() patches time.sleep
+_REAL_SLEEP, _CLOCK = _time.sleep, _time.perf_counter     # viewer pacing
 
 
 class StopSim(Exception):
-    """Raised from the patched time.sleep when the requested sim time is up."""
+    """Raised from SimWorld.advance() when the requested sim time is up (or the viewer is closed)."""
 
 
 class _Servo:
@@ -30,13 +30,13 @@ class _Servo:
     @property
     def angle(self): return self._a
     @angle.setter
-    def angle(self, v): self._a = v; FakeServoKit.world._on_write(self.kit, self.ch, v)   # always the *current* world
+    def angle(self, v): self._a = v; self.kit.world._on_write(self.kit, self.ch, v)
 
 
 class FakeServoKit:
-    world = None            # set by install()
-    def __init__(self, channels=16, i2c=None, address=0x40, **kw):
-        self.address = address
+    """A PCA9685 board: `kit.servo[ch].angle = deg` drives a MuJoCo actuator through the world."""
+    def __init__(self, world, channels=16, address=0x40):
+        self.world, self.address = world, address
         self.servo = [_Servo(self, c) for c in range(channels)]
 
 
@@ -375,40 +375,35 @@ class SimWorld:
         return self.d.qpos[:3].copy(), yaw, roll, pitch
 
 
-@contextlib.contextmanager
-def install(world):
-    """Put the fake hardware modules in place and route time.sleep into the sim."""
-    FakeServoKit.world = world
-    fakes = {n: types.ModuleType(n) for n in ("board", "busio", "adafruit_servokit", "RPi", "RPi.GPIO", "RTIMU")}
-    fakes["board"].SCL_1 = fakes["board"].SDA_1 = 0
-    fakes["busio"].I2C = lambda *a, **k: None
-    fakes["adafruit_servokit"].ServoKit = FakeServoKit
-    g = fakes["RPi.GPIO"]
-    g.IN, g.OUT, g.HIGH, g.LOW, g.BCM = 1, 0, 1, 0, 11
-    g.setup = g.setmode = g.cleanup = lambda *a, **k: None
-    g.input = lambda pin: 1                      # HIGH == not pressed (see JGpio.readInput)
-    fakes["RPi"].GPIO = g
-    saved = {n: sys.modules.get(n) for n in fakes}
-    sys.modules.update(fakes)
-    hw_stub_paths = hw_stub.SRC
-    import os
-    for p in (os.path.join(hw_stub_paths, "Core"), hw_stub_paths):
-        p = os.path.abspath(p)
-        if p not in sys.path: sys.path.insert(0, p)
-    import constants                             # open the (fake) servo boards now, quietly
+class SimHardware:
+    """The hardware interface (src/Quadruped/hardware.py) on MuJoCo: two fake servo boards whose
+    writes become actuator targets, the IMU model, and a clock that steps the physics."""
+
+    def __init__(self, world):
+        self.world = world
+        self.kit1 = FakeServoKit(world, address=0x40)       # legs C, D
+        self.kit2 = FakeServoKit(world, address=0x41)       # legs A, B
+
+    def imu_read(self):
+        return self.world.imu_read()
+
+    def sleep(self, dt):
+        self.world.advance(dt)
+
+
+_SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src", "Quadruped"))
+for _p in (os.path.join(_SRC, "Core"), _SRC):               # constants, Quadruped: importable with no hardware
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+
+def make_robot(world):
+    """The unmodified Quadruped on this world's simulated hardware, set up and bound to the
+    servo mapping.  Returns (venom, constants)."""
     with contextlib.redirect_stdout(io.StringIO()):
-        constants.initHardware()
-    import IMU                                   # the robot's IMU module (its RTIMU thread is never started)
-    real_read, IMU.read = IMU.read, world.imu_read
-    import builtins
-    real_input, builtins.input = builtins.input, lambda *a, **k: ""
-    real_sleep = _time.sleep
-    _time.sleep = lambda s: world.advance(s)
-    try:
-        yield
-    finally:
-        _time.sleep = real_sleep
-        IMU.read, builtins.input = real_read, real_input
-        for n, mod in saved.items():
-            if mod is None: sys.modules.pop(n, None)
-            else: sys.modules[n] = mod
+        import constants as k
+        from Quadruped import Quadruped
+    venom = Quadruped(k.servoId, hw=SimHardware(world))
+    venom.setParams(k.dirVector, k.FixedPoints)
+    world.bind(venom)
+    return venom, k

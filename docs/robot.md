@@ -47,6 +47,20 @@ venom.walkOnce(CREEP)                     # one gait cycle; walk(Mode) loops
 Importing the modules needs no hardware: the I2C bus, servo boards, IMU library and GPIO are
 opened on first use.
 
+## Hardware and time
+
+`Quadruped(servoId, hw=...)` takes one object for everything outside the code (`hardware.py`):
+the two servo boards `kit1` / `kit2`, `imu_read()` and `sleep(dt)`. The default, `RealHardware`, is
+the robot (I2C, RTIMULib, `time.sleep`). The simulation passes its own, so the same gait code runs
+against MuJoCo with nothing patched.
+
+Gaits never sleep. They are generators that `yield dt` after each servo move, meaning "wait
+dt seconds for the servos to get there". `walkOnce(Mode)` runs one cycle to the end
+(`runner.drive`, which calls `hw.sleep(dt)` per yield); `cycle(Mode)` returns the generator, for
+a caller that steps time itself, such as a simulator or an RL environment. `Creep`, `Trot`,
+`SpotRotate`, `Leg.StepInY` and the rest are generators too: use `yield from`, as calling one
+alone does nothing.
+
 ## Gait modes
 
 Defined in `constants.py`, run with `Quadruped.walkOnce(Mode)` (one cycle) or `walk(Mode)` (loops).
@@ -70,6 +84,7 @@ in the creep-type gaits. Before a spot rotate or sideways creep, coming from ano
 |---|---|
 | `Quadruped.py` | `Quadruped` and `Leg`: gaits, slope levelling, the IMU touch-down search, `walk()` / `walkOnce()` |
 | `constants.py` | Gait parameters (`Creep`, `Trot`, `SpotRotate`, `CreepSide`, `SlopeLevel`), touch-down thresholds, servo IDs and set points, mode IDs, link lengths; `initHardware()` |
+| `hardware.py`, `runner.py` | The hardware interface (`RealHardware`) and `drive()`, which plays a gait generator against a clock |
 | `Core/kinematics.py` | Inverse kinematics: foot position `(x, y, z)` to joint angles |
 | `Core/pwmServo.py` | Servo interface (PCA9685 via `adafruit_servokit`) |
 | `Core/IMU.py` | IMU thread (RTIMULib); `read()` returns (yaw, pitch, roll) |

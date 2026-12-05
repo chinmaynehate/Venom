@@ -113,66 +113,60 @@ def main():
         world.viewer.cam.lookat[:] = [0, 0, start_z - 0.09]
         if "--seconds" not in sys.argv and a.no_goal:
             a.seconds = 1e9                                   # run until the window is closed
-    with hw_sim.install(world):
-        with contextlib.redirect_stdout(io.StringIO()):          # silence "Connecting to the I2C Bus..."
-            import constants as k
-            from Quadruped import Quadruped
-        mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
-                "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
-                "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
-                "creep_dyn": k.CREEP_DYN,
-                "side_left": k.CREEP_SIDE_LEFT, "side_right": k.CREEP_SIDE_RIGHT}[a.gait]
-        venom = Quadruped(k.servoId)
-        venom.setParams(k.dirVector, k.FixedPoints)
-        world.bind(venom)
-        venom.slopeLevelling = a.level
-        if a.stance:
-            start_z += (venom.creep.DEFAULT_Z - a.stance) / 100
-            venom.creep.DEFAULT_Z = a.stance
-        venom.go2CreepStartPosition()
-        world.snap_to_ctrl(start_z, start_pitch)
-        world.advance(a.settle)
-        p0, yaw0, *_ = world.trunk_pose()
-        t0 = world.d.time
-        world.max_tilt = 0.0
-        world.yaw_turned = 0.0
-        world.reset_trail()
-        world.support_margins.clear()
-        world.t_limit = t0 + a.seconds
-        robot_out = io.StringIO()                                # the gait code's own prints
-        com0 = world.d.subtree_com[world._trunk].copy()
-        reached, closest = None, float("inf")
-        status, status_t, status_cm = "not reached", None, None
-        if goal:
-            g = (p0[0] + goal[0], p0[1] + goal[1])
-            world.set_goal(*g, a.reach)
-        try:
-            with contextlib.redirect_stdout(robot_out):
-                while True:
-                    venom.walkOnce(mode, diffFactor=a.diff)      # same gait code as on the robot
-                    if not goal:
-                        continue
-                    p, yaw_now, *_ = world.trunk_pose()
-                    d = math.hypot(g[0] - p[0], g[1] - p[1])
-                    if face is not None:                         # spot rotate: facing the flag?
-                        off = (math.degrees(math.atan2(g[1] - p[1], g[0] - p[0])) - yaw_now + 180) % 360 - 180
-                        if abs(off) < 7:
-                            reached = f"facing the goal ({off:+.0f} deg) at {world.d.time - t0:.0f} s"
-                            status, status_t = "facing", world.d.time - t0
-                            break
-                        continue
-                    if d < a.reach:
-                        reached = f"reached at {world.d.time - t0:.0f} s ({d*100:.0f} cm off)"
-                        status, status_t, status_cm = "reached", world.d.time - t0, d * 100
+    venom, k = hw_sim.make_robot(world)
+    mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
+            "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
+            "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
+            "creep_dyn": k.CREEP_DYN,
+            "side_left": k.CREEP_SIDE_LEFT, "side_right": k.CREEP_SIDE_RIGHT}[a.gait]
+    venom.slopeLevelling = a.level
+    if a.stance:
+        start_z += (venom.creep.DEFAULT_Z - a.stance) / 100
+        venom.creep.DEFAULT_Z = a.stance
+    venom.go2CreepStartPosition()
+    world.snap_to_ctrl(start_z, start_pitch)
+    world.advance(a.settle)
+    p0, yaw0, *_ = world.trunk_pose()
+    t0 = world.d.time
+    world.max_tilt = 0.0
+    world.yaw_turned = 0.0
+    world.reset_trail()
+    world.support_margins.clear()
+    world.t_limit = t0 + a.seconds
+    robot_out = io.StringIO()                                # the gait code's own prints
+    com0 = world.d.subtree_com[world._trunk].copy()
+    reached, closest = None, float("inf")
+    status, status_t, status_cm = "not reached", None, None
+    if goal:
+        g = (p0[0] + goal[0], p0[1] + goal[1])
+        world.set_goal(*g, a.reach)
+    try:
+        with contextlib.redirect_stdout(robot_out):
+            while True:
+                venom.walkOnce(mode, diffFactor=a.diff)      # same gait code as on the robot
+                if not goal:
+                    continue
+                p, yaw_now, *_ = world.trunk_pose()
+                d = math.hypot(g[0] - p[0], g[1] - p[1])
+                if face is not None:                         # spot rotate: facing the flag?
+                    off = (math.degrees(math.atan2(g[1] - p[1], g[0] - p[0])) - yaw_now + 180) % 360 - 180
+                    if abs(off) < 7:
+                        reached = f"facing the goal ({off:+.0f} deg) at {world.d.time - t0:.0f} s"
+                        status, status_t = "facing", world.d.time - t0
                         break
-                    if closest < 2.5 * a.reach and d > closest + 0.02:   # going away again: passed it
-                        reached = f"passed at {world.d.time - t0:.0f} s, closest {closest*100:.0f} cm (open loop, no steering)"
-                        status, status_t, status_cm = "passed", world.d.time - t0, closest * 100
-                        break
-                    closest = min(closest, d)
-                world.advance(1.0)                               # stand at the goal a moment
-        except hw_sim.StopSim:
-            pass
+                    continue
+                if d < a.reach:
+                    reached = f"reached at {world.d.time - t0:.0f} s ({d*100:.0f} cm off)"
+                    status, status_t, status_cm = "reached", world.d.time - t0, d * 100
+                    break
+                if closest < 2.5 * a.reach and d > closest + 0.02:   # going away again: passed it
+                    reached = f"passed at {world.d.time - t0:.0f} s, closest {closest*100:.0f} cm (open loop, no steering)"
+                    status, status_t, status_cm = "passed", world.d.time - t0, closest * 100
+                    break
+                closest = min(closest, d)
+            world.advance(1.0)                               # stand at the goal a moment
+    except hw_sim.StopSim:
+        pass
     p1, yaw, roll, pitch = world.trunk_pose()
     clamps = robot_out.getvalue().count("Angle Limit")
     climb = (world.d.subtree_com[world._trunk][2] - com0[2]) * 100
