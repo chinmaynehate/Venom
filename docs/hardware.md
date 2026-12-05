@@ -10,7 +10,7 @@ Setup and software are in [robot.md](robot.md); the 3D model is in [model/](../m
 | Computer | 1 | [Jetson Nano](https://www.nvidia.com/en-in/autonomous-machines/embedded-systems/jetson-nano/) (a Raspberry Pi also works). Runs the gait code |
 | Servos | 12 | Three per leg: hip yaw, femur, knee. [Dynamixel AX-12A](https://www.trossenrobotics.com/dynamixel-ax-12-robot-actuator.aspx), or any PWM servo above 20 kg·cm, for example a [35 kg·cm coreless servo](https://robokits.co.in/motors/rc-servo-motors/ultra-torque-dual-shaft-metal-gear-35kgcm-coreless-servo-w-t-acc) |
 | Servo driver | 2 | [PCA9685](https://www.amazon.com/SunFounder-PCA9685-Channel-Arduino-Raspberry/dp/B014KTSMLA) 16-channel PWM boards on I2C. A [CM-530](https://www.trossenrobotics.com/p/cm-530-robotis-servo-controller.aspx) replaces them for Dynamixel servos |
-| IMU | 1 | MPU-9250, read through RTIMULib (settings in `src/Quadruped/Core/imu/scripts/RTIMULib.ini`) |
+| IMU | 1 | MPU-9250, read through RTIMULib (settings in `venom/robot/drivers/rtimulib/scripts/RTIMULib.ini`) |
 | Chassis | 1 | Acrylic plates, Bioloid-style brackets. CAD in [`model/cad/`](../model/cad) |
 | Feet | 4 | Small rubber balloons over the end-effector ball, for grip |
 | Foot switches | 4 | Bump switches on GPIO (`JGpio.py`); not used by the gaits yet |
@@ -26,7 +26,7 @@ Setup and software are in [robot.md](robot.md); the 3D model is in [model/](../m
 | D | `0x40` | 4, 3, 15 |
 
 Both boards share one I2C bus (`SCL_1`, `SDA_1` on the Jetson header). Channel numbers, direction signs and
-set points are in `servoId`, `dirVector` and `FixedPoints` in [`constants.py`](../src/Quadruped/constants.py).
+set points are in `servoId`, `dirVector` and `FixedPoints` in [`constants.py`](../venom/robot/constants.py).
 
 ## Dimensions and mass
 

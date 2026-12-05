@@ -1,11 +1,31 @@
 # Simulation
 
-Runs the unmodified robot code ([`src/Quadruped/`](../src/Quadruped)) in [MuJoCo](https://mujoco.org).
-The robot code takes its hardware as one object (servo boards, IMU, clock: [`hardware.py`](../src/Quadruped/hardware.py));
-`hw_sim.SimHardware` is that object here: servo writes become actuator targets, the IMU is a model
+Runs the unmodified robot code ([`venom/robot/`](../venom/robot)) in [MuJoCo](https://mujoco.org).
+The robot code takes its hardware as one object (servo boards, IMU, clock: [`hardware.py`](../venom/robot/hardware.py));
+`venom.sim.SimHardware` is that object here: servo writes become actuator targets, the IMU is a model
 of the MPU-9250, and the clock steps the physics. Nothing is patched.
 
 <img src="demo_gravel_closeup.jpg" alt="Venom crossing gravel in the simulation, with its path traced in pink">
+
+## Layout
+
+The simulator is a library, [`venom/sim/`](../venom/sim); this folder holds the scripts that use it.
+
+| Module | |
+|---|---|
+| `physics.py` | `Physics`: MuJoCo, the servo model (slew limit, torque-speed curve, optional actuation delay), `reset()`. Headless; all an RL environment needs |
+| `sensors.py` | `IMUModel` |
+| `metrics.py`, `render.py` | Peak tilt, heading, CoM trail, support margin; video, viewer, trail and goal markers |
+| `world.py` | `SimWorld`: the three together, as the demos use it |
+| `hardware.py` | `SimHardware` and `make_robot(world)`: the robot's own code on simulated hardware |
+| `model.py`, `servo_spec.py`, `visual_parts.py`, `cad/` | The robot model (from the CAD files and photos) and the AX-12A servo model |
+
+**Speed.** `quality="accurate"` (the default, and what every number here was measured with) runs
+about 70x real time on one core. `quality="fast"` or `"faster"` (or `VENOM_SIM_QUALITY=fast`) drop
+the friction solver's noslip pass, and `"faster"` also takes 4 ms steps: about 180x and 350x. On flat
+ground they walk the same (within 5 % in `tests/test_sim.py`); on stairs `fast` fails and creep turns
+come out a little wider, so train with them, evaluate with `accurate`. Python is only a quarter of
+the cost: the rest is MuJoCo's contact solver.
 
 ## Setup
 
@@ -13,7 +33,7 @@ Python 3.10+, from the repository root:
 
 ```shell
 python3 -m venv .venv
-.venv/bin/pip install mujoco numpy glfw imageio imageio-ffmpeg matplotlib
+.venv/bin/pip install -e ".[sim]"      # from the repository root: the venom package, MuJoCo and the demo tools
 ```
 
 ## Demos
@@ -62,7 +82,7 @@ with the AX-12A's speed and torque curve. The detailed meshes are visual only.
 
 <img src="photo_compare.png" width="70%" alt="Photos of the robot next to the simulation model">
 
-The IMU (`hw_sim.IMUModel`) behaves like the robot's MPU-9250 with RTIMULib: 80 Hz, 25 ms lag,
+The IMU (`venom.sim.sensors.IMUModel`) behaves like the robot's MPU-9250 with RTIMULib: 80 Hz, 25 ms lag,
 noise, a wandering pitch / roll bias and yaw drift. `--ideal-imu` gives the true angles instead.
 The noise figures are estimates; measure them on the robot to refine them.
 

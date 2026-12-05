@@ -1,6 +1,6 @@
 # Robot code
 
-The control code in [`src/Quadruped/`](../src/Quadruped) runs on the robot's Jetson Nano (a
+The control code in [`venom/robot/`](../venom/robot) runs on the robot's Jetson Nano (a
 Raspberry Pi works too). The same files run unmodified in the [simulation](../sim/README.md).
 
 ## Hardware
@@ -15,28 +15,29 @@ Full parts list, wiring and dimensions: [hardware.md](hardware.md).
 
 ## Setup
 
-Python 3.6+.
+Python 3.7+ (on a Jetson Nano's Python 3.6: also `pip install dataclasses`).
 
 ```shell
 git clone https://github.com/chinmaynehate/Venom.git
+cd Venom
 python3 -m pip install numpy adafruit-circuitpython-servokit
 ```
 
 The IMU needs RTIMULib's Python bindings, built from
-[`Core/imu/RTIMULib2`](../src/Quadruped/Core/imu); its settings are in
-`Core/imu/scripts/RTIMULib.ini`.
+[`drivers/rtimulib/`](../venom/robot/drivers/rtimulib); its settings are in
+`drivers/rtimulib/scripts/RTIMULib.ini`.
 
-Run (dynamic creep, from any directory):
+Run (dynamic creep, from the repository folder):
 
 ```shell
-python3 src/Quadruped/Quadruped.py
+python3 -m venom.robot
 ```
 
 ## Using it
 
 ```python
-from Quadruped import Quadruped
-from constants import servoId, dirVector, FixedPoints, CREEP, CREEP_DYN
+from venom.robot import Quadruped
+from venom.robot.constants import servoId, dirVector, FixedPoints, CREEP, CREEP_DYN
 
 venom = Quadruped(servoId)
 venom.setParams(dirVector, FixedPoints)   # opens the servo boards (constants.initHardware)
@@ -80,25 +81,41 @@ in the creep-type gaits. Before a spot rotate or sideways creep, coming from ano
 
 ## Modules
 
+All under [`venom/robot/`](../venom/robot).
+
 | Module | Responsibility |
 |---|---|
-| `Quadruped.py` | `Quadruped` and `Leg`: gaits, slope levelling, the IMU touch-down search, `walk()` / `walkOnce()` |
-| `constants.py` | Gait parameters (`Creep`, `Trot`, `SpotRotate`, `CreepSide`, `SlopeLevel`), touch-down thresholds, servo IDs and set points, mode IDs, link lengths; `initHardware()` |
-| `hardware.py`, `runner.py` | The hardware interface (`RealHardware`) and `drive()`, which plays a gait generator against a clock |
-| `Core/kinematics.py` | Inverse kinematics: foot position `(x, y, z)` to joint angles |
-| `Core/pwmServo.py` | Servo interface (PCA9685 via `adafruit_servokit`) |
-| `Core/IMU.py` | IMU thread (RTIMULib); `read()` returns (yaw, pitch, roll) |
-| `Core/GPS.py`, `Core/kalman_filter.py` | GPS reader and Kalman filter (not used by the gaits yet) |
-| `Components/Gamepad.py` | Linux joystick input (not connected to the gaits yet) |
-| `JGpio.py` | GPIO for the foot bump switches (not used by the gaits yet) |
-| `unit_Tests/` | Scripts that drive individual servos |
+| `quadruped.py` | `Quadruped`: setup, the creep stance, mode to gait, `walk()` / `walkOnce()` / `cycle()`, low-level control, `reset()` |
+| `leg.py` | `Leg`: inverse kinematics onto three servos; `lift`, `swing`, `drop`, `step`, `step_with_touchdown` |
+| `gaits/` | `creep.py` (creep, turn, dynamic), `trot.py`, `quarter_push.py` (spot rotate, sideways creep): generators over a `Quadruped` |
+| `touchdown.py`, `levelling.py` | The IMU touch-down search for `CREEP_DYN`; slope levelling |
+| `config.py` | Gait and touch-down parameters as frozen dataclasses (`RobotConfig`) |
+| `constants.py` | What the robot is: servo IDs and set points, mode IDs, link lengths, bump pins; `initHardware()` |
+| `calibration.py` | Servo angle to IK angle and back, the 0-180 limit; shared by the robot and the sim |
+| `hardware.py`, `runner.py` | The hardware interface (`RealHardware`), `drive()` which plays a gait against a clock, `Stepper` which plays it in fixed time slices |
+| `kinematics.py` | Inverse kinematics: foot position `(x, y, z)` to joint angles |
+| `drivers/` | `pwm_servo.py` (PCA9685 via `adafruit_servokit`), `imu.py` (RTIMULib thread; `read()` returns yaw, pitch, roll), `gpio.py` (foot bump switches, not used by the gaits yet) |
+| `extras/` | Old bench scripts, GPS, Kalman filter, joystick input: not used by the gaits |
+
+## Parameters, low-level control, reset
+
+Gait parameters are frozen dataclasses (`config.py`); change one by making a new config:
+
+```python
+venom.cfg = venom.cfg.replace("creep", default_z=-19)    # taller stance (then go2CreepStartPosition())
+```
+
+Besides the gaits, a controller can command the legs directly (`set_joint_targets` in IK degrees,
+`set_foot_targets` in the leg frame, both through the same calibration and limits as the gaits;
+`commanded_angles()` reads back what was sent). Limited servo writes and unreachable foot targets
+are counted in `venom.stats`, not printed. `venom.reset()` returns to the power-up state.
 
 ## Before trusting the tuned constants on the robot
 
 The gait constants were tuned in the simulation. On the robot, check:
 
-- the IMU signs: tilt it nose-down and left-side-up by hand; `IMU.read()` pitch and roll should
-  both go positive, else flip `SlopeLevel.PITCH_SIGN` / `ROLL_SIGN`;
+- the IMU signs: tilt it nose-down and left-side-up by hand; `imu.read()` pitch and roll should
+  both go positive, else flip `LevelConfig.pitch_sign` / `roll_sign`;
 - the touch-down thresholds (`touchDown*` in `constants.py`) against the real IMU's noise: log
-  `IMU.read()` standing still for a minute;
+  `imu.read()` standing still for a minute;
 - one cycle of each gait at a time before running them continuously.

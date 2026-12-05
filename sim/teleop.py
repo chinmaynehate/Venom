@@ -30,7 +30,7 @@ import argparse, contextlib, io, math, os, sys, time
 import numpy as np
 import mujoco
 sys.path.insert(0, os.path.dirname(__file__))
-import hw_sim
+import venom.sim as vsim
 from sim_window import SimWindow, FAMILY, mode_ids, needs_creep_stance
 
 HELP = ("W creep   Shift+W trot   W+A/W+D turn   S back\n"
@@ -123,7 +123,7 @@ class ScriptInput:
         for end, keys in self.plan:
             if t < end:
                 return keys
-        raise hw_sim.StopSim()
+        raise vsim.StopSim()
 
 
 def main():
@@ -146,7 +146,7 @@ def main():
     ap.add_argument("--shot", help="with --script: show the window too, save its last frame (png)")
     a = ap.parse_args()
 
-    start_z, pitch, terrain = hw_sim.vm.START_Z, 0.0, None
+    start_z, pitch, terrain = vsim.vm.START_Z, 0.0, None
     if a.slope:
         x0, length = 0.35, 1.0
         if a.on_slope:
@@ -157,7 +157,7 @@ def main():
         terrain = ("rough", a.rough / 100, a.seed, 0.25, 2.0, a.terrain, a.hill_slope)   # 2 m patch from 25 cm ahead
     if a.terrain == "gravel":
         terrain = ("gravel", (a.rough or 3) / 100, a.seed)
-    world = hw_sim.SimWorld(terrain=terrain, imu="ideal" if a.ideal_imu else "realistic")
+    world = vsim.SimWorld(terrain=terrain, imu="ideal" if a.ideal_imu else "realistic")
     win = None if (a.script and not a.shot) else GameWindow(world)
     if win is not None:
         world.viewer, world.time_scale = win, a.speed
@@ -168,19 +168,19 @@ def main():
         if win is not None:
             win.status = text
 
-    venom, k = hw_sim.make_robot(world)
+    venom, k = vsim.make_robot(world)
     MODES = mode_ids(k)
     venom.slopeLevelling = a.level
-    NORMAL_Z, TALL_Z = venom.creep.DEFAULT_Z, -19
+    NORMAL_Z, TALL_Z = venom.cfg.creep.default_z, -19
     LIFT_Z = [leg.Z_STEP_UP_HEIGHT for leg in venom.Legs]
     if a.tall:
-        venom.creep.DEFAULT_Z = TALL_Z
+        venom.cfg = venom.cfg.replace("creep", default_z=TALL_Z)
 
     def reset():
         mujoco.mj_resetData(world.m, world.d)
         venom.levelPitch = venom.levelRoll = 0.0
         venom.go2CreepStartPosition()
-        world.snap_to_ctrl(start_z + (NORMAL_Z - venom.creep.DEFAULT_Z) / 100, pitch)
+        world.snap_to_ctrl(start_z + (NORMAL_Z - venom.cfg.creep.default_z) / 100, pitch)
         world.reset_trail()
 
     reset()
@@ -204,14 +204,14 @@ def main():
                                 leg.Z_STEP_UP_HEIGHT = z
                             venom.go2CreepStartPosition(); world.advance(0.3)
                     if ui.events.count("stance") % 2:
-                        venom.creep.DEFAULT_Z = NORMAL_Z if venom.creep.DEFAULT_Z == TALL_Z else TALL_Z
+                        venom.cfg = venom.cfg.replace("creep", default_z=NORMAL_Z if venom.cfg.creep.default_z == TALL_Z else TALL_Z)
                         status("changing stance")
                         venom.go2CreepStartPosition(); world.advance(0.5); family = "creep"
                     ui.events.clear()
                 if win is not None:
-                    tall = venom.creep.DEFAULT_Z == TALL_Z
-                    win.stance_text = (f"{'tall' if tall else 'normal'} (z {venom.creep.DEFAULT_Z:g} cm, "
-                                       f"{LIFT_Z[0] - venom.creep.DEFAULT_Z:g} cm lift)")
+                    tall = venom.cfg.creep.default_z == TALL_Z
+                    win.stance_text = (f"{'tall' if tall else 'normal'} (z {venom.cfg.creep.default_z:g} cm, "
+                                       f"{LIFT_Z[0] - venom.cfg.creep.default_z:g} cm lift)")
                     win.level_text = (f"on  (body {venom.levelPitch:+.0f} pitch, {venom.levelRoll:+.0f} roll)"
                                       if venom.slopeLevelling else "off")
                 gait = choose(ui.keys_for_next_cycle())
@@ -227,14 +227,14 @@ def main():
                 status(gait.replace("_", " "))
                 log.append((round(world.d.time, 2), gait))
                 venom.walkOnce(MODES[gait])
-    except hw_sim.StopSim:
+    except vsim.StopSim:
         pass
     if win is not None:
         if a.shot:
             win.save_png(a.shot)
         win.close()
     p, yaw, roll, pitch_ = world.trunk_pose()
-    clamps = robot_out.getvalue().count("Angle Limit")
+    clamps = venom.stats["servo_clamps"]
     print(f"sim time {world.d.time:.1f} s, {len(log)} gait cycles, servo clamps {clamps}, "
           f"end at x {p[0]*100:+.1f} y {p[1]*100:+.1f} cm, heading {yaw:+.1f} deg, peak tilt {world.max_tilt:.1f} deg")
     if a.script:

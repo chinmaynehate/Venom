@@ -3,7 +3,7 @@ stance, on flat ground), with the switching rules the sims use (sim_window.needs
 no servo may be driven to its stop.  Run: .venv/bin/python sim/test_transitions.py"""
 import contextlib, io, itertools, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-import hw_sim
+import venom.sim as vsim
 from sim_window import FAMILY, mode_ids, needs_creep_stance
 
 GAITS = ["creep", "creep_turn_left", "creep_turn_right", "spot_rotate_left", "spot_rotate_right",
@@ -12,18 +12,18 @@ FAMILY = {**FAMILY, "creep_dyn": "creep"}
 
 
 def clamps_for(first, then):
-    world = hw_sim.SimWorld(imu="ideal")
-    venom, k = hw_sim.make_robot(world)
+    world = vsim.SimWorld(imu="ideal")
+    venom, k = vsim.make_robot(world)
     modes = {**mode_ids(k), "creep_dyn": k.CREEP_DYN}
     venom.go2CreepStartPosition(); world.snap_to_ctrl(); world.advance(0.3)
-    out, family = io.StringIO(), "creep"
-    with contextlib.redirect_stdout(out):
-        for g in (first, first, then, then):
-            if needs_creep_stance(family, FAMILY[g]):
-                venom.go2CreepStartPosition(); world.advance(0.4)
-            family = FAMILY[g]
-            venom.walkOnce(modes[g])
-    return [l for l in out.getvalue().splitlines() if "Angle Limit" in l]
+    family = "creep"
+    venom.reset_stats()
+    for g in (first, first, then, then):
+        if needs_creep_stance(family, FAMILY[g]):
+            venom.go2CreepStartPosition(); world.advance(0.4)
+        family = FAMILY[g]
+        venom.walkOnce(modes[g])
+    return venom.stats["servo_clamps"]
 
 
 if __name__ == "__main__":
@@ -31,7 +31,7 @@ if __name__ == "__main__":
     for a, b in itertools.product(GAITS, GAITS):
         c = clamps_for(a, b)
         if c:
-            bad.append(f"{a} -> {b}: {len(c)} clamps ({c[0]})")
+            bad.append(f"{a} -> {b}: {c} servo clamps")
     print(f"[transitions] {len(GAITS) ** 2} gait switches" + (":\n  " + "\n  ".join(bad) if bad else ", no servo clamps"))
     if bad:
         sys.exit(1)

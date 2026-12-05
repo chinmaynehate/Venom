@@ -7,7 +7,7 @@ all three joints arrive together, instead of every servo running at full speed t
     joint_velocity = J^+ . foot_velocity        J^+ = (J^T J)^-1 J^T   (6x3 Jacobian -> pseudo-inverse)
 
 Differences from the original, one marked FIX below:
-  * standalone (numpy only, imports the current IK from src/Quadruped)
+  * standalone (numpy only, imports the current IK from venom/robot)
   * the Jacobian is evaluated at the *kinematic* knee angle (IK output minus its +90 deg servo offset)
   * no hardware calls; the demo is a numerical self-check
 
@@ -19,11 +19,9 @@ import sys
 import numpy as np
 from numpy.linalg import inv
 
-_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "Quadruped")
-sys.path.insert(0, _SRC)
-sys.path.insert(0, os.path.join(_SRC, "Core"))
-import constants as k          # noqa: E402  linkLength
-import kinematics as ik        # noqa: E402  closed-form leg IK
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+from venom.robot import constants as k          # noqa: E402  linkLength
+from venom.robot import kinematics as ik        # noqa: E402  closed-form leg IK
 
 VELOCITY_MAP_CONST = 0.01162   # rad/s per Dynamixel velocity unit (0.111 rpm)
 KNEE_OFFSET_DEG = 90.0         # ik.getInverse adds this to the knee angle (servo zero)

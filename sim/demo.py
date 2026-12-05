@@ -8,12 +8,12 @@
 The goal is the yellow flag; it counts as reached within --reach of the body centre.
 Steering uses the gaits themselves: SpotRotate to face the goal when it is more than 25 deg off,
 CreepTurn left / right for 6..25 deg, straight Creep otherwise.  Heading comes from the IMU yaw
-(Core/IMU.read), as on the robot.  Position: the robot code has no position sensor, so by
+(drivers/imu.read), as on the robot.  Position: the robot code has no position sensor, so by
 default the demo takes the body position from the sim, standing in for a camera / GPS / mocap
 fix; --odometry uses dead reckoning instead (IMU heading + gait cycles at the code's nominal
 stride), which on rough ground, where steps slip and stall, stops short of the goal.
 The default terrain is the harshest gravel the robot reliably gets across: rocks up to 8 cm,
-tall stance (-19).  Walking to this goal on 5 random layouts with the realistic IMU (hw_sim
+tall stance (-19).  Walking to this goal on 5 random layouts with the realistic IMU (venom.sim
 IMUModel): 8 cm 5/5 reached in 110-250 s, no servo clamps; 9 cm 4/5 (wedged in the fifth).
 
 If the body stops moving for a few cycles (wedged on a rock), it sidesteps out with CreepSide,
@@ -23,7 +23,7 @@ Window keys: + / - sim speed, T trail, C clear trail, Esc quit; mouse orbits / z
 """
 import argparse, contextlib, io, math, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-import hw_sim
+import venom.sim as vsim
 from sim_window import SimWindow, FAMILY, mode_ids, needs_creep_stance
 
 ON_COURSE = 6       # deg: creep straight within this heading error
@@ -70,7 +70,7 @@ def main():
     a = ap.parse_args()
 
     terrain = ("gravel", a.rough / 100, a.seed) if a.terrain == "gravel" else None
-    world = hw_sim.SimWorld(record=a.video, fps=30 / a.video_speed, terrain=terrain, imu="ideal" if a.ideal_imu else "realistic")
+    world = vsim.SimWorld(record=a.video, fps=30 / a.video_speed, terrain=terrain, imu="ideal" if a.ideal_imu else "realistic")
     if a.video:
         world.cam.distance, world.cam.azimuth, world.cam.elevation = 1.5, 135, -35
     win = None if (a.video or a.headless) else DemoWindow(world)
@@ -82,16 +82,16 @@ def main():
             for k_, v_ in kw.items():
                 setattr(win, k_, v_)
 
-    venom, k = hw_sim.make_robot(world)
+    venom, k = vsim.make_robot(world)
     MODES = mode_ids(k)
-    stance = a.stance if a.stance else (-19 if terrain and a.rough >= 6 else venom.creep.DEFAULT_Z)
-    start_z = hw_sim.vm.START_Z + (venom.creep.DEFAULT_Z - stance) / 100
-    venom.creep.DEFAULT_Z = stance
+    stance = a.stance if a.stance else (-19 if terrain and a.rough >= 6 else venom.cfg.creep.default_z)
+    start_z = vsim.vm.START_Z + (venom.cfg.creep.default_z - stance) / 100
+    venom.cfg = venom.cfg.replace("creep", default_z=stance)
     venom.go2CreepStartPosition()
     world.snap_to_ctrl(start_z)
 
-    stride = 2 * venom.creep.totalShiftSize / 100            # m per creep cycle (nominal)
-    turn_stride = stride * (1 - venom.creep.TURN_FACTOR / 2)  # CreepTurn: mean of both sides
+    stride = 2 * venom.cfg.creep.total_shift / 100            # m per creep cycle (nominal)
+    turn_stride = stride * (1 - venom.cfg.creep.turn_factor / 2)  # CreepTurn: mean of both sides
     state = {"family": "creep", "odo": [0.0, 0.0]}
     log = []
     robot_out = io.StringIO()
@@ -166,10 +166,10 @@ def main():
             if win is not None:                                # stay open until closed
                 while True:
                     world.advance(0.1)
-    except hw_sim.StopSim:
+    except vsim.StopSim:
         pass
     p, yaw, roll, pitch = world.trunk_pose()
-    clamps = robot_out.getvalue().count("Angle Limit")
+    clamps = venom.stats["servo_clamps"]
     counts = {}
     for _, g in log:
         counts[g] = counts.get(g, 0) + 1

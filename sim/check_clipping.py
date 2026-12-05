@@ -14,12 +14,12 @@ import numpy as np
 import mujoco
 import manifold3d as mf
 sys.path.insert(0, os.path.dirname(__file__))
-import hw_sim
+import venom.sim as vsim
 
 
 def record(gait, seconds, every):
     """Run a gait in physics; return the list of qpos samples."""
-    world = hw_sim.SimWorld()
+    world = vsim.SimWorld()
     samples, n_every = [], max(1, int(round(every / world.dt / 5)))
     track = world._track_support
     def hook():
@@ -27,7 +27,7 @@ def record(gait, seconds, every):
         if len(world.support_margins) % n_every == 0:
             samples.append(world.d.qpos.copy())
     world._track_support = hook
-    venom, k = hw_sim.make_robot(world)
+    venom, k = vsim.make_robot(world)
     venom.go2CreepStartPosition()
     world.snap_to_ctrl()
     world.advance(0.5)
@@ -39,7 +39,7 @@ def record(gait, seconds, every):
     try:
         while True:
             venom.walkOnce(mode)
-    except hw_sim.StopSim:
+    except vsim.StopSim:
         pass
     return world.m, samples
 

@@ -25,7 +25,7 @@ Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on 
 """
 import argparse, io, contextlib, math, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
-import hw_sim
+import venom.sim as vsim
 
 
 def main():
@@ -64,7 +64,7 @@ def main():
 
     if a.seconds is None:
         a.seconds = 15.0 if a.no_goal else 300.0
-    start_z, start_pitch = hw_sim.vm.START_Z, 0.0
+    start_z, start_pitch = vsim.vm.START_Z, 0.0
     if a.slope and a.on_slope:
         # ramp foot 30 cm behind the start (clear of the hind feet), so the robot starts on the
         # incline, tilted with it; the climbing length ahead stays --slope-length
@@ -97,7 +97,7 @@ def main():
             goal = (0.25 + 1.0, 0.0)                           # 1 m into the rough patch
         else:
             goal = (1.0, 0.0)
-    world = hw_sim.SimWorld(record=a.video, terrain=terrain, imu="ideal" if a.ideal_imu else "realistic", payload_kg=a.payload)
+    world = vsim.SimWorld(record=a.video, terrain=terrain, imu="ideal" if a.ideal_imu else "realistic", payload_kg=a.payload)
     world.show_trail = not a.no_trail
     if a.video and a.overview:
         world.cam.distance, world.cam.elevation = 1.5, -55
@@ -113,7 +113,7 @@ def main():
         world.viewer.cam.lookat[:] = [0, 0, start_z - 0.09]
         if "--seconds" not in sys.argv and a.no_goal:
             a.seconds = 1e9                                   # run until the window is closed
-    venom, k = hw_sim.make_robot(world)
+    venom, k = vsim.make_robot(world)
     mode = {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
             "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
             "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
@@ -121,8 +121,8 @@ def main():
             "side_left": k.CREEP_SIDE_LEFT, "side_right": k.CREEP_SIDE_RIGHT}[a.gait]
     venom.slopeLevelling = a.level
     if a.stance:
-        start_z += (venom.creep.DEFAULT_Z - a.stance) / 100
-        venom.creep.DEFAULT_Z = a.stance
+        start_z += (venom.cfg.creep.default_z - a.stance) / 100
+        venom.cfg = venom.cfg.replace("creep", default_z=a.stance)
     venom.go2CreepStartPosition()
     world.snap_to_ctrl(start_z, start_pitch)
     world.advance(a.settle)
@@ -165,10 +165,10 @@ def main():
                     break
                 closest = min(closest, d)
             world.advance(1.0)                               # stand at the goal a moment
-    except hw_sim.StopSim:
+    except vsim.StopSim:
         pass
     p1, yaw, roll, pitch = world.trunk_pose()
-    clamps = robot_out.getvalue().count("Angle Limit")
+    clamps = venom.stats["servo_clamps"]
     climb = (world.d.subtree_com[world._trunk][2] - com0[2]) * 100
     dx, dy = (p1 - p0)[:2]
     dist = math.hypot(dx, dy)

@@ -17,7 +17,7 @@ which the --loose factor (default 1) widens: --loose 1000 for a cross-machine ch
 import argparse, contextlib, io, json, math, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import hw_sim
+import venom.sim as vsim
 from sim_window import FAMILY, mode_ids, needs_creep_stance
 
 GOLDEN = os.path.join(HERE, "golden")
@@ -39,13 +39,13 @@ SCENARIOS["dyn_bumps"] = dict(steps=[("creep_dyn", 2)], terrain=("rough", 0.02, 
 def run(name, sc):
     """Run one scenario; returns the trace dict."""
     slope = sc.get("slope")
-    terrain, start_z, start_pitch = sc.get("terrain"), hw_sim.vm.START_Z, 0.0
+    terrain, start_z, start_pitch = sc.get("terrain"), vsim.vm.START_Z, 0.0
     if slope:                                              # start on a ramp, as run_gait.py --on-slope
         length = 1.0 + 0.30 / math.cos(math.radians(slope))
         terrain = ("ramp", slope, -0.30, length)
         start_z += 0.30 * math.tan(math.radians(slope))
         start_pitch = slope
-    world = hw_sim.SimWorld(terrain=terrain)
+    world = vsim.SimWorld(terrain=terrain, quality="accurate")
     writes, imu_reads = [], []
     real_write, real_imu = world._on_write, world.imu_read
     def on_write(kit, ch, raw):
@@ -56,7 +56,7 @@ def run(name, sc):
         return real_imu()
     world._on_write, world.imu_read = on_write, imu_read
     out = io.StringIO()
-    venom, k = hw_sim.make_robot(world)
+    venom, k = vsim.make_robot(world)
     modes = {**mode_ids(k), "creep_dyn": k.CREEP_DYN}
     venom.slopeLevelling = bool(sc.get("level"))
     venom.go2CreepStartPosition()
@@ -77,7 +77,7 @@ def run(name, sc):
     return {"name": name, "cycles": cycles,
             "result": {"sim_time": world.d.time - t0, "x": float(p1[0] - p0[0]), "y": float(p1[1] - p0[1]),
                        "z": float(p1[2]), "yaw": yaw1 - yaw0, "roll": roll, "pitch": pitch,
-                       "peak_tilt": world.max_tilt, "clamps": out.getvalue().count("Angle Limit"),
+                       "peak_tilt": world.max_tilt, "clamps": venom.stats["servo_clamps"],
                        "unmapped_writes": world.warnings, "writes": len(writes), "imu_reads": len(imu_reads)},
             "writes": writes, "imu_reads": imu_reads}
 

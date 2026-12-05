@@ -2,11 +2,10 @@
 import sys, math, io, contextlib
 import numpy as np
 import mujoco
-import hw_stub, venom_model as vm
+from venom.sim import model as vm
 
-hw_stub.install()
 with contextlib.redirect_stdout(io.StringIO()):
-    import kinematics as ik            # the project's real IK
+    from venom.robot import kinematics as ik            # the project's real IK
 
 def leg_joint_angles(x, y, z):
     """cm leg-frame target -> (yaw, femur, knee) in radians, via the real getInverse."""
@@ -69,18 +68,19 @@ def test_ik_range(m):
 def test_gait_servo_range():
     """Every foot position the gaits command (stance and lifted, both ends of each leg's own
     stride) is reachable and within its servo's 0-180 deg travel, for the current constants."""
-    import constants as k
-    c, t, sr, cs, lv = k.Creep(), k.Trot(), k.SpotRotate(), k.CreepSide(), k.SlopeLevel()
-    from Quadruped import Leg                            # importable without hardware
-    lift = Leg().Z_STEP_UP_HEIGHT                        # creep / spot rotate / sideways foot lift
+    from venom.robot import constants as k
+    from venom.robot.config import RobotConfig
+    cfg = RobotConfig()
+    c, t, sr, cs, lv = cfg.creep, cfg.trot, cfg.spot_rotate, cfg.creep_side, cfg.level
+    lift = cfg.leg.lift_z                        # creep / spot rotate / sideways foot lift
     ends = lambda lo, hi: {0: (lo, hi), 3: (lo, hi), 1: (-hi, -lo), 2: (-hi, -lo)}   # A,D / B,C mirrored
-    cases = [("creep", c.DEFAULT_X, ends(c.Y_MIN, c.Y_MAX), (c.DEFAULT_Z, lift)),
-             ("creep tall", c.DEFAULT_X, ends(c.Y_MIN, c.Y_MAX), (-19, lift)),
-             ("trot", t.DEFAULT_X, ends(t.Y_MIN, t.Y_MAX), (t.DEFAULT_Z, t.Z_STEP_UP_HEIGHT)),
-             ("levelling", c.DEFAULT_X, ends(c.Y_MIN, c.Y_MAX),
-              (lv.Z_BOTTOM, lv.Z_BOTTOM + lv.STEP_HEIGHT, lv.Z_TOP, lv.Z_TOP + lv.STEP_HEIGHT)),
-             ("spot rotate", c.DEFAULT_X, {n: (-sr.Y_MAX, sr.Y_MAX) for n in range(4)}, (c.DEFAULT_Z, lift)),
-             ("sideways", c.DEFAULT_X, {n: (-cs.Y_MAX, cs.Y_MAX) for n in range(4)}, (c.DEFAULT_Z, lift))]
+    cases = [("creep", c.default_x, ends(c.y_min, c.y_max), (c.default_z, lift)),
+             ("creep tall", c.default_x, ends(c.y_min, c.y_max), (-19, lift)),
+             ("trot", t.default_x, ends(t.y_min, t.y_max), (t.default_z, t.step_up_z)),
+             ("levelling", c.default_x, ends(c.y_min, c.y_max),
+              (lv.z_bottom, lv.z_bottom + lv.step_height, lv.z_top, lv.z_top + lv.step_height)),
+             ("spot rotate", c.default_x, {n: (-sr.y_max, sr.y_max) for n in range(4)}, (c.default_z, lift)),
+             ("sideways", c.default_x, {n: (-cs.y_max, cs.y_max) for n in range(4)}, (c.default_z, lift))]
     bad = []
     for name, x, yr, zs in cases:
         for leg in range(4):
@@ -129,7 +129,7 @@ def test_exports(m):
     """model/ (sim/export_model.py) matches the sim's model: MJCF, URDF and the stand keyframe."""
     import os
     M = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model")
-    stale = "model/ is out of date with venom_model.py: rerun sim/export_model.py"
+    stale = "model/ is out of date with venom/sim/model.py: rerun sim/export_model.py"
     mj = mujoco.MjModel.from_xml_path(os.path.join(M, "venom.xml"))
     floor = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_GEOM, "floor")       # only in the sim's scene
     robot_geoms = [g for g in range(m.ngeom) if g != floor]

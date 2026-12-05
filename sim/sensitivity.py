@@ -7,7 +7,7 @@ numbers in the model are varied: foot friction (sliding mu, an estimate) and the
     with 20 different IMU noise seeds; the stock gait never reads it, so it is run once per friction value.
   * stairs: the stock stance on 4 cm steps and the tall stance on 5 cm steps (the IMU is not used: one run each).
   * 8 cm gravel, autonomous walk: 10 random rock layouts per cell; each layout also gets its own IMU noise seed.
-The overrides are the VENOM_FOOT_MU / VENOM_IMU_NOISE / VENOM_IMU_SEED environment variables (venom_model, hw_sim).
+The overrides are the VENOM_FOOT_MU / VENOM_IMU_NOISE / VENOM_IMU_SEED environment variables (venom/sim).
 """
 import json, math, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor

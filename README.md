@@ -87,24 +87,27 @@ The site's generated files (`constants.js`, `assets/venom.glb`, `assets/physics.
 
 ```shell
 python3 -m venv .venv
-.venv/bin/pip install mujoco numpy glfw imageio imageio-ffmpeg matplotlib
+.venv/bin/pip install -e ".[sim]"           # the venom package, MuJoCo and the demo tools
 .venv/bin/python sim/demo.py          # autonomous walk to a goal over gravel
 .venv/bin/python sim/teleop.py        # drive it with the keyboard
 .venv/bin/python sim/test_demos.py    # regression tests
+.venv/bin/pip install -e ".[dev]" && .venv/bin/pytest   # unit tests and the golden gait traces
 ```
 
 On the robot itself:
 
 ```shell
-python3 src/Quadruped/Quadruped.py    # dynamic creep (CREEP_DYN)
+python3 -m venom.robot               # dynamic creep (CREEP_DYN)
 ```
 
 ## Repository
 
 | Path | What |
 |---|---|
-| [`src/Quadruped/`](src/Quadruped) | Robot code: gaits, inverse kinematics, servo and IMU drivers ([docs/robot.md](docs/robot.md), parts and wiring in [docs/hardware.md](docs/hardware.md)) |
-| [`sim/`](sim) | MuJoCo simulation running the unmodified robot code, demos, tests and the sensitivity sweep ([sim/README.md](sim/README.md)) |
+| [`venom/robot/`](venom/robot) | Robot code: gaits, inverse kinematics, servo and IMU drivers ([docs/robot.md](docs/robot.md), parts and wiring in [docs/hardware.md](docs/hardware.md)) |
+| [`venom/sim/`](venom/sim) | The MuJoCo twin as a library: physics, servo and IMU models, terrain, the robot model |
+| [`sim/`](sim) | Demos, keyboard driving, gait traces, tests and the sensitivity sweep, running the unmodified robot code ([sim/README.md](sim/README.md)) |
+| [`tests/`](tests) | Unit tests and the golden-trace check, run by CI |
 | [`model/`](model) | URDF, MJCF, whole-robot GLB / STL and the Fusion 360 CAD parts ([model/README.md](model/README.md)) |
 | [`site-tools/`](site-tools) | generators and cross-check for the website, which lives in [venom-web](https://github.com/venom-legged/venom-web) |
 | [`experiments/`](experiments) | ideas we explored but did not adopt, kept for the record ([experiments/README.md](experiments/README.md)) |

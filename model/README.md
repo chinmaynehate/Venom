@@ -39,7 +39,7 @@ change them to `package://<your_package>/meshes/...`.
 There is no assembly file, only the five part files in `cad/`. The plates and tibia come from
 those parts; the servos (Dynamixel AX-12A), brackets and controller were modelled from the
 datasheets and photos of the robot. The assembly and some sizes are estimates read off photos.
-[`sim/venom_model.py`](../sim/venom_model.py) lists which ones.
+[`venom/sim/model.py`](../venom/sim/model.py) lists which ones.
 
 All files except `cad/` and `meshes/` are generated, so edit the model in `sim/`, then:
 

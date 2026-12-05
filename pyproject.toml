@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "venom-quadruped"
+version = "0.2.0"
+description = "Venom, a 12-servo quadruped: robot gait code and its MuJoCo twin"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+sim = ["mujoco", "imageio", "imageio-ffmpeg", "matplotlib", "glfw"]
+rl = ["mujoco", "gymnasium"]
+dev = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+include = ["venom*"]
+
+[tool.setuptools.package-data]
+"venom.robot.drivers" = ["rtimulib/scripts/*.ini"]
+
+[tool.ruff]
+line-length = 130
+extend-exclude = ["venom/robot/extras", "venom/sim/cad"]     # old bench scripts and the CAD toolchain
+
+[tool.ruff.lint]
+select = ["E9", "F"]          # syntax errors and real bugs (unused imports, undefined names)
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

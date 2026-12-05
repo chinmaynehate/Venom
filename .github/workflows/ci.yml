@@ -1,0 +1,27 @@
+name: CI
+on:
+  push:
+    branches: [mujoco-sim, master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[sim,dev]"
+      - name: Lint
+        run: ruff check venom tests
+      - name: Unit tests (robot code, no simulator)
+        run: pytest tests/test_robot.py -q
+      - name: Golden traces (every gait, servo writes and IMU reads)
+        run: pytest tests/test_sim.py -q
+        env:
+          MUJOCO_GL: egl
+      - name: Sim regression (model, gait switches, demos)
+        run: python sim/test_model.py && python sim/test_transitions.py && python sim/test_demos.py

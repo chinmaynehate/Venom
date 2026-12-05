@@ -12,13 +12,13 @@ import argparse, contextlib, io, os, sys
 import numpy as np
 import mujoco
 sys.path.insert(0, os.path.dirname(__file__))
-import hw_sim
-import venom_model as vm
+import venom.sim as vsim
+from venom.sim import model as vm
 
 
 def run(gait, slope, seconds, slope_start=0.35, slope_length=1.0):
     terrain = ("ramp", slope, slope_start, slope_length) if slope else None
-    world = hw_sim.SimWorld(terrain=terrain)
+    world = vsim.SimWorld(terrain=terrain)
     m, d = world.m, world.d
     feet = world._foot_geoms
     ground = {g for g in range(m.ngeom) if m.geom_bodyid[g] == 0}
@@ -55,7 +55,7 @@ def run(gait, slope, seconds, slope_start=0.35, slope_length=1.0):
                 stance[g] = None
     world._track_support = hook
 
-    venom, k = hw_sim.make_robot(world)
+    venom, k = vsim.make_robot(world)
     mode = {"creep": k.CREEP, "creep_dyn": k.CREEP_DYN, "trot": k.TROT}[gait]
     venom.go2CreepStartPosition()
     world.snap_to_ctrl()
@@ -68,7 +68,7 @@ def run(gait, slope, seconds, slope_start=0.35, slope_length=1.0):
         with contextlib.redirect_stdout(io.StringIO()):
             while True:
                 venom.walkOnce(mode)
-    except hw_sim.StopSim:
+    except vsim.StopSim:
         pass
     com1 = d.subtree_com[world._trunk]
     return slide, other, com1 - com0

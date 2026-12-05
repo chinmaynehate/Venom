@@ -14,7 +14,7 @@ FAMILY = {"creep": "creep", "creep_turn_left": "creep", "creep_turn_right": "cre
 
 
 def mode_ids(k):
-    """Gait name -> the robot code's mode constant (constants.py)."""
+    """Gait name -> the robot code's mode constant (robot/constants.py)."""
     return {"creep": k.CREEP, "trot": k.TROT, "trot_back": k.TROT_BACK,
             "creep_turn_left": k.CREEP_TURN_LEFT, "creep_turn_right": k.CREEP_TURN_RIGHT,
             "spot_rotate_left": k.SPOT_ROTATE_LEFT, "spot_rotate_right": k.SPOT_ROTATE_RIGHT,
@@ -34,7 +34,7 @@ def needs_creep_stance(prev, new):
 
 
 class SimWindow:
-    """A GLFW window with the interface hw_sim's viewer pacing uses (is_running, sync, lock, cam,
+    """A GLFW window with the interface the sim viewer pacing uses (is_running, sync, lock, cam,
     user_scn).  Camera follows the robot; left-drag orbit, right-drag pan, scroll zoom; keys
     + / - sim speed, T trail on/off, C clear trail, Esc quit.  hud_rows() adds HUD lines."""
 
@@ -49,7 +49,7 @@ class SimWindow:
         glfw.swap_interval(0)
         m = world.m
         self.scn = mujoco.MjvScene(m, maxgeom=20000)
-        self.user_scn = mujoco.MjvScene(m, maxgeom=1)       # hw_sim draws a trail here; unused
+        self.user_scn = mujoco.MjvScene(m, maxgeom=1)       # the sim draws a trail here; unused
         self.ctx = mujoco.MjrContext(m, mujoco.mjtFontScale.mjFONTSCALE_150)
         self.opt, self.pert = mujoco.MjvOption(), mujoco.MjvPerturb()
         self.cam = mujoco.MjvCamera()
@@ -63,7 +63,7 @@ class SimWindow:
         glfw.set_cursor_pos_callback(self.win, self._on_move)
         glfw.set_scroll_callback(self.win, self._on_scroll)
 
-    # -- hw_sim viewer interface --
+    # -- sim viewer interface --
     def is_running(self):
         return not self.glfw.window_should_close(self.win)
 
