@@ -7,6 +7,7 @@ import { creepStart } from "./s4.js";
 import { $, $$, css, fit, onRedraw, bindRange, setText, fmt, initChrome } from "./ui.js";
 
 initChrome();
+import("./pet.js").then((m) => m.initPet()).catch((e) => console.error("pet", e));
 
 if ($("#hero-stage")) {
   import("./hero.js").then((h) => h.initHero()).catch((e) => console.error("hero", e));
