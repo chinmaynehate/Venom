@@ -3,8 +3,7 @@
 A static, no-backend site for the 12-DOF quadruped Venom: kinematics, gaits, terrain, the MuJoCo model and a sim-to-real comparison, driven by the real CAD model.
 Plain HTML, CSS and ES modules; three.js 0.170.0 is vendored in `vendor/` (MIT, licence included).
 
-**Credit.** The inverse kinematics and the robot code are from the Venom project (2018), Society of Robotics and Automation, VJTI.
-This page explains that work and does not claim the original derivation. The page and the simulation model were built with AI assistance (Claude).
+**Credit.** The inverse kinematics and the robot code are from the Venom project (2018). The site explains that work and does not claim the original derivation. The site and the simulation model were built with AI assistance (Claude).
 Licence: MIT, as the repository.
 
 ## Run locally

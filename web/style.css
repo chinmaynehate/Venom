@@ -1133,3 +1133,10 @@ canvas.pet { position: fixed; left: 0; top: 0; width: 210px; height: 210px; z-in
 .tile-play { grid-column: 1 / -1; aspect-ratio: 16 / 4; }
 @media (max-width: 520px) { .tile-play { aspect-ratio: 4 / 3; } }
 
+
+.site-nav .nav-right { display: flex; align-items: center; gap: .55rem; flex-shrink: 0; }
+.site-nav .nav-gh { white-space: nowrap; text-decoration: none; padding: .5rem .95rem; border-radius: 999px; font-size: .85rem; color: var(--muted); background: rgba(30,27,25,.7); box-shadow: 0 0 0 1px var(--border); transition: color .2s, box-shadow .2s; }
+.site-nav .nav-gh:hover, .site-nav .nav-gh:focus-visible { color: var(--fg); box-shadow: 0 0 0 1px rgba(255,106,34,.6); }
+@media (max-width: 520px) { .site-nav .nav-gh { display: none; } }
+
+header.top .links a .gh-ico { vertical-align: -2px; margin-right: .45rem; }
