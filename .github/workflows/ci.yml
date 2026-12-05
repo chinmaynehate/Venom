@@ -2,7 +2,7 @@ name: CI
 # Paused while prototyping: runs only when started by hand (Actions tab, "Run workflow").
 # To turn it back on, replace `workflow_dispatch:` with:
 #   push:
-#     branches: [mujoco-sim, master]
+#     branches: [main]
 #   pull_request:
 on:
   workflow_dispatch:

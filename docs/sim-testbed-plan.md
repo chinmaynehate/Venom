@@ -104,7 +104,7 @@ src/Quadruped/Quadruped.py   kept as a thin launcher, so `python3 src/Quadruped/
    `logging`, and clamps and IK failures are counted on the robot object.
    *Done when:* the sims read counters instead of parsing stdout.
 5. **Tests and CI.** Move tests to `tests/`, run under pytest. GitHub Actions on every push to
-   `mujoco-sim`: ruff, unit tests, golden traces (with `--loose` for the CI CPU), the fast half
+   `main`: ruff, unit tests, golden traces (with `--loose` for the CI CPU), the fast half
    of `test_demos`.
    *Done when:* a green badge in the README.
 
