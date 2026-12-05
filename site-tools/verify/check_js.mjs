@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolve as resolvePath } from "node:path";
 const web = resolvePath(process.env.VENOM_WEB ?? new URL("../../../venom-web", import.meta.url).pathname);
-const { getInverse, ikTrace, LINKS_ORIGINAL } = await import(pathToFileURL(join(web, "ik.js")).href);
+const { getInverse, ikTrace, LINKS_ORIGINAL } = await import(pathToFileURL(join(web, "js", "ik.js")).href);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2] ?? join(here, "testvectors.json");

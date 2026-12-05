@@ -74,10 +74,10 @@ Drag a foot target and watch the real CAD model follow. Poke at gaits, terrain l
 
 Live at <https://venom-legged.github.io/venom-web/>. Source: [venom-legged/venom-web](https://github.com/venom-legged/venom-web).
 
-The site's generated files (`constants.js`, `assets/venom.glb`, `assets/physics.json`) come from this repo. To regenerate them, clone `venom-web` next to this repo (or set `VENOM_WEB`) and run:
+The site's generated files (`js/constants.js`, `assets/venom.glb`, `assets/physics.json`) come from this repo. To regenerate them, clone `venom-web` next to this repo (or set `VENOM_WEB`) and run:
 
 ```shell
-.venv/bin/python site-tools/tools/export_constants.py   # robot code and sim -> constants.js
+.venv/bin/python site-tools/tools/export_constants.py   # robot code and sim -> js/constants.js
 .venv/bin/python site-tools/tools/export_physics.py     # model/ -> assets/physics.json
 .venv/bin/python site-tools/tools/build_glb.py          # CAD meshes -> assets/venom.glb
 .venv/bin/python site-tools/verify/crosscheck.py        # Python getInverse vs ik.js (needs node)
