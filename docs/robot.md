@@ -72,7 +72,6 @@ in the creep-type gaits. Before a spot rotate or sideways creep, coming from ano
 | `Core/pwmServo.py` | Servo interface (PCA9685 via `adafruit_servokit`) |
 | `Core/IMU.py` | IMU thread (RTIMULib); `read()` returns (yaw, pitch, roll) |
 | `Core/GPS.py`, `Core/kalman_filter.py` | GPS reader and Kalman filter (not used by the gaits yet) |
-| `Core/trajectory_fourier.py` | Fourier foot-trajectory experiments (not used by the gaits) |
 | `Components/Gamepad.py` | Linux joystick input (not connected to the gaits yet) |
 | `JGpio.py` | GPIO for the foot bump switches (not used by the gaits yet) |
 | `unit_Tests/` | Scripts that drive individual servos |

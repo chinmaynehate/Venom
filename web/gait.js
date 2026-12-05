@@ -158,7 +158,7 @@ function odoAt(tl, t) {
 
 function plot(canvas, o) {
   const { w, h, ctx } = fit(canvas); ctx.clearRect(0, 0, w, h);
-  const m = { l: 46, r: 10, t: 24, b: 22 };
+  const m = { l: 46, r: 24, t: 24, b: 22 };
   const X = (x) => m.l + ((x - o.xr[0]) / (o.xr[1] - o.xr[0])) * (w - m.l - m.r);
   const Y = (y) => h - m.b - ((y - o.yr[0]) / (o.yr[1] - o.yr[0])) * (h - m.t - m.b);
   ctx.font = "11px system-ui, sans-serif"; ctx.lineWidth = 1;
@@ -274,9 +274,9 @@ function init1() {
   }
 
   function drawMargin(tl, s) {
-    const pts = tl.S.map((q) => [q.t, Math.max(-6, q.m)]);
+    const pts = tl.S.map((q) => [q.t, Math.max(-6, Math.min(6, q.m))]);
     const hi = Math.max(2, ...pts.map((p) => p[1])) + 0.5, lo = Math.min(-1, ...pts.map((p) => p[1])) - 0.5;
-    plot(mar, { title: "COM margin (cm)", xr: [0, tl.T], yr: [lo, hi], xfmt: (v) => fmt(v, 1) + " s", cur: s.t, hl: [{ v: 0, color: css("--axis"), dash: false }], series: [{ pts, color: css("--a"), w: 2.4 }] });
+    plot(mar, { title: "COM margin (cm, capped at ±6)", xr: [0, tl.T], yr: [lo, hi], xfmt: (v) => fmt(v, 1) + " s", cur: s.t, hl: [{ v: 0, color: css("--axis"), dash: false }], series: [{ pts, color: css("--a"), w: 2.4 }] });
   }
 
   function draw() {
@@ -431,7 +431,7 @@ function init3() {
 
 /* ------------------------------------------------------------------ 4. Fourier prototype */
 
-const DT = 0.025, X_FOOT = C.creep.DEFAULT_X, Z0 = -18;           // trajectory_fourier.py: dt = 0.025, base height -18
+const DT = 0.025, X_FOOT = C.creep.DEFAULT_X, Z0 = -18;           // experiments/fourier/trajectory_fourier.py: dt = 0.025, base height -18
 function proto(p) {
   const { dc, stroke, ht } = p, T = 1, D = T - dc - 2 * DT;
   const a3 = (-4 * (stroke / 2 + (stroke / dc) * DT) - 2 * (stroke / dc) * D) / D ** 3;
