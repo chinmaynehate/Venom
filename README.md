@@ -9,7 +9,7 @@
 ![Sim](https://img.shields.io/badge/sim-MuJoCo-ff6a22?style=flat-square)
 ![Same code](https://img.shields.io/badge/robot%20code-unmodified-2ea44f?style=flat-square)
 
-<a href="https://www.youtube.com/watch?v=NFO0sFC34yE&t=108s"><img src="https://i.imgur.com/M67nE8U.jpg" width="49%" alt="Venom robot (demo video)"></a>
+<a href="https://www.youtube.com/watch?v=NFO0sFC34yE&t=108s"><img src="docs/media/hero_real.jpg" width="49%" alt="Venom robot (demo video)"></a>
 <img src="sim/demo_gravel_goal.jpg" width="49%" alt="Venom in simulation, walking over gravel to a goal flag">
 
 *Left: the real robot ([demo video](https://www.youtube.com/watch?v=NFO0sFC34yE&t=108s)). Right: its simulated twin, running the same code over 8 cm gravel.*
@@ -28,15 +28,26 @@ This repository holds the robot's code, a [MuJoCo](https://mujoco.org) twin that
 ## What it can do
 
 <table>
+<tr><th align="center">Real robot</th><th align="center">Simulation</th></tr>
 <tr>
-<td align="center"><img src="docs/media/trot.gif" width="100%" alt="Trot gait in simulation"><br><sub>Trot</sub></td>
-<td align="center"><img src="docs/media/slope.gif" width="100%" alt="Climbing a slope with IMU levelling"><br><sub>15° ramp, body kept level</sub></td>
+<td align="center"><img src="docs/media/real_trot.gif" width="100%" alt="Real robot trotting on a concrete floor"><br><sub>Trot on concrete</sub></td>
+<td align="center"><img src="docs/media/trot.gif" width="100%" alt="Trot in simulation"><br><sub>Trot</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="docs/media/stairs.gif" width="100%" alt="Climbing stairs with the tall stance"><br><sub>Stairs, tall stance</sub></td>
-<td align="center"><img src="docs/media/gravel.gif" width="100%" alt="Crossing 8 cm gravel"><br><sub>8 cm gravel</sub></td>
+<td align="center"><img src="docs/media/real_slope.gif" width="100%" alt="Real robot creeping up a cloth-covered slope"><br><sub>Creeping up a slope</sub></td>
+<td align="center"><img src="docs/media/slope.gif" width="100%" alt="Simulation climbing a 15 degree ramp with levelling"><br><sub>15° ramp, body kept level</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/media/real_outdoors.gif" width="100%" alt="Real robot walking on paving outdoors"><br><sub>Outdoors, rubber balloon feet</sub></td>
+<td align="center"><img src="docs/media/gravel.gif" width="100%" alt="Simulation crossing 8 cm gravel"><br><sub>8 cm gravel</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/media/real_payload.gif" width="100%" alt="Real robot walking with a payload"><br><sub>Carrying a payload</sub></td>
+<td align="center"><img src="docs/media/stairs.gif" width="100%" alt="Simulation climbing stairs with the tall stance"><br><sub>Stairs, tall stance</sub></td>
 </tr>
 </table>
+
+*Footage from 2018-2019 hardware tests, next to the simulated twin.*
 
 - **Climb** a 15° ramp while keeping its body level: IMU levelling cuts peak tilt from 19° to 8–12°.
 - **Step up** 5 cm stairs with a tall stance, where the normal stance stalls at the first step.
