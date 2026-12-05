@@ -1,7 +1,7 @@
 """Per-scenario numbers for the web page's "Quantified results" table.
 
   .venv/bin/python sim/benchmark.py            # runs every scenario headless, writes sim/benchmark.json
-  .venv/bin/python sim/benchmark.py --html     # also prints the table rows for web/simulation.html
+  .venv/bin/python sim/benchmark.py --html     # also prints the table rows for simulation.html in venom-web
 
 Flat ground, ramps and stairs are deterministic (one run each); gravel is re-drawn from five seeds.
 Success = the goal is reached before the time limit with the body never tilting past 45 deg.

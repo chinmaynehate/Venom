@@ -17,7 +17,7 @@
 </div>
 
 Venom is a 12-servo quadruped with a sprawling, spider-like stance, an IMU and a Jetson Nano brain. It was built in 2018.
-This repository holds the robot's code, a [MuJoCo](https://mujoco.org) twin that runs that code untouched, the 3D model, and an interactive website that explains all of it.
+This repository holds the robot's code, a [MuJoCo](https://mujoco.org) twin that runs that code untouched, the 3D model, and an [interactive website](https://venom-legged.github.io/venom-web/) (separate repo) that explains all of it.
 
 ## At a glance
 
@@ -72,11 +72,16 @@ Numbers and method: [sim/README.md](sim/README.md).
 
 Drag a foot target and watch the real CAD model follow. Poke at gaits, terrain limits and the physics model, scroll the build story from frame to simulation, or drive the robot yourself.
 
-```shell
-cd web && python3 -m http.server 8077     # then open http://localhost:8077
-```
+Live at <https://venom-legged.github.io/venom-web/>. Source: [venom-legged/venom-web](https://github.com/venom-legged/venom-web).
 
-Pages: Overview, Journey, Kinematics, Gait, Terrain, Simulation, Sim 2 Real, Play. Details in [web/README.md](web/README.md).
+The site's generated files (`constants.js`, `assets/venom.glb`, `assets/physics.json`) come from this repo. To regenerate them, clone `venom-web` next to this repo (or set `VENOM_WEB`) and run:
+
+```shell
+.venv/bin/python site-tools/tools/export_constants.py   # robot code and sim -> constants.js
+.venv/bin/python site-tools/tools/export_physics.py     # model/ -> assets/physics.json
+.venv/bin/python site-tools/tools/build_glb.py          # CAD meshes -> assets/venom.glb
+.venv/bin/python site-tools/verify/crosscheck.py        # Python getInverse vs ik.js (needs node)
+```
 
 ## Try it
 
@@ -101,7 +106,7 @@ python3 src/Quadruped/Quadruped.py    # dynamic creep (CREEP_DYN)
 | [`src/Quadruped/`](src/Quadruped) | Robot code: gaits, inverse kinematics, servo and IMU drivers ([docs/robot.md](docs/robot.md), parts and wiring in [docs/hardware.md](docs/hardware.md)) |
 | [`sim/`](sim) | MuJoCo simulation running the unmodified robot code, demos, tests and the sensitivity sweep ([sim/README.md](sim/README.md)) |
 | [`model/`](model) | URDF, MJCF, whole-robot GLB / STL and the Fusion 360 CAD parts ([model/README.md](model/README.md)) |
-| [`web/`](web) | the interactive website ([web/README.md](web/README.md)) |
+| [`site-tools/`](site-tools) | generators and cross-check for the website, which lives in [venom-web](https://github.com/venom-legged/venom-web) |
 | [`experiments/`](experiments) | ideas we explored but did not adopt, kept for the record ([experiments/README.md](experiments/README.md)) |
 
 ## License

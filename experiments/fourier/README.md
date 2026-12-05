@@ -39,5 +39,5 @@ it is a poor fit for a real-time controller.
 
 ## See it
 
-The [gait page](../../web/gait.html) (section 4) reproduces this path in the browser, with the joint rates it
+The [gait page](https://venom-legged.github.io/venom-web/gait.html) (section 4) reproduces this path in the browser, with the joint rates it
 would need compared against the servo limit.
