@@ -12,7 +12,7 @@ round to face.  The gait runs open loop (no steering: sim/demo.py steers), so it
 The whole-body CoM's path is drawn at CoM height (videos and viewer; --no-trail turns it off).
 Gaits: creep | trot | trot_back | spot_rotate_left | spot_rotate_right (turn on the spot)
        | creep_turn_left | creep_turn_right (creep forward while turning; --diff sets how sharp)
-       | creep_dyn (creep with IMU touch-down feedback: Creep_w_bump)
+       | creep_dyn (creep with IMU touch-down feedback)
        | side_left | side_right (sideways creep: CreepSide)
   Autonomous walk to a goal with steering: sim/demo.py.   Keyboard driving: sim/teleop.py
   .venv/bin/python sim/run_gait.py --gait creep_dyn --slope 10 --seconds 120   # ramp ahead
@@ -53,7 +53,7 @@ def main():
     ap.add_argument("--hill-slope", type=float, default=10.0, help="--terrain hill: slope in degrees")
     ap.add_argument("--seed", type=int, default=1, help="--rough: which random layout")
     ap.add_argument("--stance", type=float, help="creep stance height z in cm (code: -17); e.g. -19 lifts the feet 5 cm, for stairs / rubble")
-    ap.add_argument("--level", action="store_true", help="slope levelling on (Quadruped.levelBody from the IMU)")
+    ap.add_argument("--level", action="store_true", help="slope levelling on (levelling.level_body, from the IMU)")
     ap.add_argument("--on-slope", action="store_true", help="start already on the ramp, tilted with it")
     ap.add_argument("--settle", type=float, default=1.0)
     ap.add_argument("--ideal-imu", action="store_true", help="perfect IMU (true angles, no noise or lag) instead of the MPU-9250 model")

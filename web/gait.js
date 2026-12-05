@@ -34,8 +34,8 @@ function recorder() {
   };
 }
 
-// Quadruped.Creep: swing A, shift, swing C, swing D, shift, swing B. Leg.StepInY = lift, swing, drop (STEP_UP_DELAY each).
-// `sc` scales each leg's stride and shift about the stance middle: all 1 is Creep, per-side values are CreepTurn.
+// gaits/creep.py creep: swing A, shift, swing C, swing D, shift, swing B. Leg.step = lift, swing, drop (STEP_UP_DELAY each).
+// `sc` scales each leg's stride and shift about the stance middle: all 1 is Creep, per-side values are creep_turn.
 function creepCycle(rec, st, sc = { A: 1, B: 1, C: 1, D: 1 }) {
   const c = C.creep, d = C.legDefaults.STEP_UP_DELAY, zUp = C.legDefaults.Z_STEP_UP_HEIGHT, shift = c.totalShiftSize;
   const hi = (n) => { const hi = c.Y_MEAN + sc[n] * (c.Y_MAX - c.Y_MEAN), lo = c.Y_MEAN - sc[n] * (c.Y_MEAN - c.Y_MIN); return n === "A" || n === "D" ? hi : -lo; };
@@ -105,7 +105,7 @@ function margin(P) {
   return m;
 }
 
-// Quadruped.SpotRotate / quarterPushCycle: each leg in `order` steps to the front of its range (lift, swing, drop),
+// gaits/quarter_push.py spot_rotate / quarter_push_cycle: each leg in `order` steps to the front of its range (lift, swing, drop),
 // then all four feet push back a quarter stride. Left legs (A, B) and right legs (C, D) push in opposite y senses.
 const SPOT_SIDE = { A: -1, B: -1, C: 1, D: 1 };
 function spotSetup(dir) {
@@ -497,7 +497,7 @@ function init2() {
 
   function draw() {
     const eff = Math.min(Math.abs(turn), cr.MAX_TURN_FACTOR), inner = 1 - eff;
-    const sl = turn < 0 ? inner : 1, sr = turn > 0 ? inner : 1;               // CreepTurn: scale on the inside legs
+    const sl = turn < 0 ? inner : 1, sr = turn > 0 ? inner : 1;               // creep_turn: scale on the inside legs
     const L = full * sl, R = full * sr, dth = (R - L) / W;                    // turns toward the shorter side (left is +)
     tlT = build("creep", { A: sl, B: sl, C: sr, D: sr }); rate = dth / tlT.adv;
     if (view) restart();
@@ -893,7 +893,7 @@ function init5() {
 
 /* ------------------------------------------------------------------ 6. dynamic creep */
 
-// Touch-down search and height hold of CREEP_DYN (Quadruped.StepInY_feedback / holdBodyHeight, constants.py).
+// Touch-down search and height hold of CREEP_DYN (touchdown.py / gaits/creep.py hold_body_height, constants.py).
 const TD = { inc: 0.2, dt: 0.05, settle: 0.15, base: 0.075, start: 0.2, rise: 0.35, confirm: 2, preload: 0.2, gain: 0.5, clear: 1.5, max: -22 };
 const DT_S = 0.05, N_CYC = 12;
 const TERRAINS = {
@@ -938,7 +938,7 @@ function dynSim(g, feedback) {
     } else { cmd(t, n, ynew, Z_DEF, d); t += d; }
     zs[n] = zf; wx[n] = wxn; air[n].push([t0, t]);
     land.push({ t, n, err: zf - zc, x: wxn });
-    if (feedback) {                                                  // holdBodyHeight: all four legs together, mean back to the stance height
+    if (feedback) {                                                  // hold_body_height: all four legs together, mean back to the stance height
       const dz = TD.gain * (Z_DEF - LEGS.reduce((a, m) => a + zs[m], 0) / 4);
       for (const m of LEGS) { zs[m] = Math.max(TD.max, Math.min(zUp - TD.clear, zs[m] + dz)); cmd(t, m, y[m], zs[m], 0.1); }
     }

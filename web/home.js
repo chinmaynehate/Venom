@@ -316,7 +316,7 @@ const halCopy = {
     "PCA9685 PWM Drivers (0x40 / 0x41)",
     "Raw [0°, 180°] angles sent over I2C to left (A, B) and right (C, D) buses.",
     "MPU-9250 via RTIMULib",
-    "Daemon thread streaming fused (yaw, pitch, roll) directly to Quadruped.levelBody().",
+    "Daemon thread streaming fused (yaw, pitch, roll) directly to levelling.level_body().",
   ],
 };
 $$('input[name="htarget"]').forEach((r) => r.addEventListener("change", () => {

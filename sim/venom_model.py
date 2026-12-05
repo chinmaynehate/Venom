@@ -30,7 +30,7 @@ ESTIMATES (no exact source): R1 (4.5 cm), leg angle (45 deg), plate stacking hei
 width, floor-plate placement, controller size, battery size and mass, Bioloid bracket masses.
 Check: in the commanded poses the coded creep keeps the whole-body CoM inside the 3-foot support
 triangle before every swing (about +2 cm), as observed on the real robot; other leg layouts do
-not.  In physics, Quadruped.Creep() used to lift leg B straight after a stanceBackward() with no
+not.  In physics, the creep gait used to lift leg B straight after a body shift with no
 sleep (every other swing has 0.1 s), so B left the ground before the body had shifted over
 and the robot tipped onto the A-C diagonal and crabbed sideways.  The 0.1 s pause added there
 fixes it: creep now walks straight with < 1 deg tilt.

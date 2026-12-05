@@ -87,8 +87,8 @@ touchDownRise = 0.35    # corner rise that confirms the touch-down (~0.8 deg of 
 touchDownConfirm = 2    # checks in a row above touchDownRise
 touchDownBaselineReads = 6  # IMU readings averaged for the reference (12.5 ms apart)
 touchDownReads = 3      # IMU readings averaged per check, spread over dropDownDelay
-touchDownClearance = 1.5  # Quadruped.holdBodyHeight: each stance leg at least this far below its lift height
-touchDownHoldGain = 0.5  # Quadruped.holdBodyHeight: fraction of the height error corrected per placement
+touchDownClearance = 1.5  # gaits.creep.hold_body_height: each stance leg at least this far below its lift height
+touchDownHoldGain = 0.5  # gaits.creep.hold_body_height: fraction of the height error corrected per placement
 touchDownPreload = 0.2  # foot stays this far below the start of contact, to carry weight
 
 

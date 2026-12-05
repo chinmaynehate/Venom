@@ -13,7 +13,7 @@ export const SCENARIOS = [
     sim: [S("terr_slope_stock", "15° ramp, stock gait", "Stock"), S("terr_slope_fix", "15° ramp, levelling on", "Level")],
     notes: [
       ["Hardware", "Creeping up inclines: a tilted glass sheet, a slope covered in cloth, and a glass sheet propped on a toolbox."],
-      ["Simulation", "A planar ramp from 5° to 25°. <code>levelBody</code> cuts peak tilt from 14° to 6° on 10° and from 19° to 8° on 15°."],
+      ["Simulation", "A planar ramp from 5° to 25°. <code>level_body</code> cuts peak tilt from 14° to 6° on 10° and from 19° to 8° on 15°."],
     ],
   },
   {

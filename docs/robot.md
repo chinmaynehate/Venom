@@ -58,7 +58,7 @@ Gaits never sleep. They are generators that `yield dt` after each servo move, me
 dt seconds for the servos to get there". `walkOnce(Mode)` runs one cycle to the end
 (`runner.drive`, which calls `hw.sleep(dt)` per yield); `cycle(Mode)` returns the generator, for
 a caller that steps time itself, such as a simulator or an RL environment. `Creep`, `Trot`,
-`SpotRotate`, `Leg.StepInY` and the rest are generators too: use `yield from`, as calling one
+`spot_rotate`, `Leg.step` and the rest are generators too: use `yield from`, as calling one
 alone does nothing.
 
 ## Gait modes
@@ -69,12 +69,12 @@ Defined in `constants.py`, run with `Quadruped.walkOnce(Mode)` (one cycle) or `w
 |---|---|
 | `CREEP` | Static creep, one leg at a time |
 | `TROT` / `TROT_BACK` | Diagonal-pair trot, forward / backward |
-| `CREEP_DYN` | Creep that finds the ground with each foot: the foot is lowered until the IMU shows its corner of the body rising (`Leg.StepInY_feedback`); `holdBodyHeight` keeps the body height |
-| `CREEP_TURN_LEFT` / `_RIGHT` | Creep forward while turning (`CreepTurn`) |
-| `SPOT_ROTATE_LEFT` / `_RIGHT` | Turn on the spot (`SpotRotate`) |
-| `CREEP_SIDE_LEFT` / `_RIGHT` | Sideways creep / crab walk (`CreepSide`) |
+| `CREEP_DYN` | Creep that finds the ground with each foot: the foot is lowered until the IMU shows its corner of the body rising (`Leg.step_with_touchdown`, `touchdown.py`); `hold_body_height` keeps the body height |
+| `CREEP_TURN_LEFT` / `_RIGHT` | Creep forward while turning (`creep_turn`) |
+| `SPOT_ROTATE_LEFT` / `_RIGHT` | Turn on the spot (`spot_rotate`) |
+| `CREEP_SIDE_LEFT` / `_RIGHT` | Sideways creep / crab walk (`creep_side`) |
 
-`Quadruped.slopeLevelling = True` keeps the body level on inclines (`levelBody`, from the IMU)
+`Quadruped.slopeLevelling = True` keeps the body level on inclines (`levelling.level_body`, from the IMU)
 in the creep-type gaits. Before a spot rotate or sideways creep, coming from another gait, call
 `go2CreepStartPosition()` (see `sim/sim_window.needs_creep_stance` for the full rule).
 

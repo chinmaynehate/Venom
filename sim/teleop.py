@@ -12,7 +12,7 @@ Keys (hold; a short tap runs one gait cycle):
   S           trot backward (TROT_BACK)
   A / D       sideways creep left / right (CreepSide)
   Q / E       spot rotate left / right (SpotRotate)
-  L           slope levelling on / off (Quadruped.levelBody, from the IMU)
+  L           slope levelling on / off (levelling.level_body, from the IMU)
   H           tall stance on / off (creep stance z -17 -> -19: 5 cm foot lift, for stairs and
               rubble; less stable on slopes)
   + / -       sim speed up / down          R  reset      T  trail on/off      C  clear trail
@@ -200,7 +200,7 @@ def main():
                         venom.slopeLevelling = not venom.slopeLevelling
                         if not venom.slopeLevelling:
                             venom.levelPitch = venom.levelRoll = 0.0
-                            for leg, z in zip(venom.Legs, LIFT_Z):    # levelBody moved the lift heights
+                            for leg, z in zip(venom.Legs, LIFT_Z):    # level_body moved the lift heights
                                 leg.Z_STEP_UP_HEIGHT = z
                             venom.go2CreepStartPosition(); world.advance(0.3)
                     if ui.events.count("stance") % 2:
